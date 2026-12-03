@@ -67,7 +67,15 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
         },
         stops: {
           where: { departmentId },
-          select: { purpose: true, purposeOther: true, hostName: true },
+          select: {
+            purpose: true,
+            purposeOther: true,
+            hostName: true,
+            queueNumber: true,
+            queuedAt: true,
+            checkedInAt: true,
+            checkedOutAt: true,
+          },
         },
       },
     }),
@@ -75,7 +83,12 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
 
   const visitors = new Set(visits.map((visit) => visit.visitor.id)).size;
   const pending = visits.filter((visit) => visit.status === "PENDING").length;
-  const arrived = visits.filter((visit) => visit.status === "CHECKED_IN").length;
+  const onCampus = visits.filter(
+    (visit) => visit.status === "CHECKED_IN" && !visit.stops.some((stop) => stop.checkedInAt)
+  ).length;
+  const arrived = visits.filter(
+    (visit) => visit.status === "CHECKED_IN" && visit.stops.some((stop) => stop.checkedInAt)
+  ).length;
   const completed = visits.filter((visit) => visit.status === "CHECKED_OUT").length;
   const officeName = department?.name ?? "My office";
   const todayLabel = new Date().toLocaleDateString("en-PH", {
@@ -99,14 +112,19 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
           hint="Visitors scheduled for your office today."
         />
         <Metric
-          label="Pending Visit"
+          label="Expected"
           value={pending}
-          hint="Registered but not yet checked in."
+          hint="Registered but not yet at the gate."
         />
         <Metric
-          label="Arrived Office"
+          label="In Queue"
+          value={onCampus}
+          hint="Checked in at the gate, waiting for this office."
+        />
+        <Metric
+          label="In Office"
           value={arrived}
-          hint="Checked in and not yet checked out."
+          hint="Arrived at this office and not yet checked out."
         />
         <Metric
           label="Complete Visit"
@@ -162,9 +180,20 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
                     </td>
                     <td className="px-5 py-3">
                       {visit.status === "PENDING" ? (
-                        <Badge tone="amber">Pending Visit</Badge>
+                        <Badge tone="amber">Expected</Badge>
                       ) : visit.status === "CHECKED_IN" ? (
-                        <Badge tone="green">Arrived Office</Badge>
+                        stop?.checkedInAt ? (
+                          <Badge tone="green">In office</Badge>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Badge tone="brand">In queue</Badge>
+                            {stop?.queueNumber ? (
+                              <span className="text-xs tabular-nums text-[var(--muted)]">
+                                #{stop.queueNumber}
+                              </span>
+                            ) : null}
+                          </span>
+                        )
                       ) : (
                         <Badge tone="gray">Complete Visit</Badge>
                       )}

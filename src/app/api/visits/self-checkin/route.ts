@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { recordAudit } from "@/lib/audit";
 import { LIMITS, WINDOWS, rateLimit } from "@/lib/rate-limit";
 import { isSameOrigin, jsonError, jsonOk, rateLimitResponse, withApiHandler } from "@/lib/http";
+import { enqueueVisitStops } from "@/lib/queue";
+import { isUniqueViolation } from "@/lib/reference";
 import { selfCheckinSchema } from "@/lib/validation";
 
 /** Deliberately vague so it cannot confirm whether a pass code exists. */
@@ -86,10 +88,21 @@ export async function POST(req: NextRequest) {
       return jsonError(409, `This pass is already ${visit.status.toLowerCase().replace("_", " ")}.`, requestId);
     }
 
-    await db.visit.update({
-      where: { id: visit.id },
-      data: { status: "CHECKED_IN", actualArrival: now },
-    });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await db.$transaction(async (tx) => {
+          await tx.visit.update({
+            where: { id: visit.id },
+            data: { status: "CHECKED_IN", actualArrival: now },
+          });
+          await enqueueVisitStops(tx, visit.id, now);
+        });
+        break;
+      } catch (error) {
+        if (isUniqueViolation(error) && attempt < 4) continue;
+        throw error;
+      }
+    }
 
     await recordAudit({
       action: "SELF_CHECKIN",

@@ -50,7 +50,8 @@ Core Prisma models: `User`, `Session`, `AuditLog`, `RateLimit`, `Department`, `V
 - `VisitStatus`: `PENDING`, `CHECKED_IN`, `CHECKED_OUT`, `CANCELLED`
 - `UserRole`: `ADMIN`, `STAFF`, `SECURITY`, `RECEPTIONIST`
 - `Visit` holds the pass QR, reference code, visitor, primary department, purpose, and actual arrival/departure.
-- `VisitStop` is one office on the trip; `checkedInAt`/`checkedOutAt` are nullable. Registration pre-creates planned rows with both null.
+- `VisitStop` is one office on the trip. Registration pre-creates planned rows with no queue or check-in timestamps.
+- Office queue lives on `VisitStop`: `queueNumber` + `queueDay` (Manila calendar date, unique per office/day), `queuedAt` (gate check-in), `calledAt` (staff called/served), `checkedInAt` (serving started), `checkedOutAt` (served).
 - `Department` carries live office status: `officeOpen` and `headInOffice`, with `statusUpdatedAt`/`statusUpdatedBy` for the last reporter.
 - Migrations live in `prisma/migrations`; use `npx prisma migrate deploy`, not `db push`, for this repo.
 
@@ -58,13 +59,13 @@ Core Prisma models: `User`, `Session`, `AuditLog`, `RateLimit`, `Department`, `V
 
 1. Public `/register` creates the Visitor, a `PENDING` Visit, and one planned `VisitStop` per selected office.
 2. Visitor gets `/pass/[code]` with the QR.
-3. Visitor may self check in at `/checkin`; this only changes the whole Visit, never stops.
-4. Staff scans at `/scanner`:
-   - `PENDING` -> Check In
-   - planned stops show **Mark arrived**, then **Check Out**
-   - unplanned offices use the dropdown; `addVisitStopAction` updates a matching planned stop instead of duplicating
-   - visit Check Out requires the scanned QR credential and closes the visit and any active stops
-5. `/visitors/[id]` shows stop statuses; its controls are visit-level only.
+3. Gate check-in (`/checkin` self-service or guard scanner) sets the Visit to `CHECKED_IN` and issues a numbered ticket to every planned stop via `enqueueVisitStops` (`src/lib/queue.ts`). The visitor is now *in that office's queue*; no stop is checked in yet.
+4. Office staff work the queue on `/staff/dashboard` (`OfficeQueue`):
+   - **Call next** / **Serve** sets `calledAt` + `checkedInAt` on the lowest waiting ticket, moving it to *Current transactions* with the visitor's purpose and host.
+   - **Complete** sets `checkedOutAt` on that office's stop only; the visit stays open.
+   - unplanned offices use the scanner dropdown; `addVisitStopAction` updates a matching planned stop instead of duplicating.
+5. Staff scanning at `/scanner` only serves a visitor who already checked in at the gate (`CHECKED_IN`). A `PENDING` visitor must be checked in at the gate first. Visit Check Out requires the scanned QR credential and closes the visit and any active stops.
+6. `/visitors/[id]` shows queue tickets and stop statuses; its controls are visit-level only.
 
 Closing times: `Department.closingMinute` overrides the campus default stored in `settings` (`campus_closing_minute`, minutes from Manila midnight). Admin manages both on `/admin/departments`. Dashboard loads run `autoCheckOutOverdueVisits()` (`src/lib/auto-checkout.ts`), which closes overdue stops and visits at their scheduled closing instant (never the sweep time), writes `VISIT_AUTO_CHECKED_OUT` audits, and `AutoCheckoutNotice` shows the last 24 hours. Set times with `npx prisma migrate deploy`; there is no cron.
 

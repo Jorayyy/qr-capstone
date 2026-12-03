@@ -113,26 +113,21 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
     if (visit.status !== "PENDING" && visit.status !== "CHECKED_IN") return visit;
     if (autoScanRef.current === visit.id) return visit;
 
-    let working = visit;
-    if (working.status === "PENDING") {
-      const res = await checkInAction(working.id);
-      if (!res.success) {
-        setFeedback(res.message);
-        return working;
-      }
-      working = { ...working, status: "CHECKED_IN", actualArrival: new Date().toISOString() };
+    if (visit.status === "PENDING") {
+      autoScanRef.current = visit.id;
+      return visit;
     }
 
-    const departmentId = working.viewerDepartmentId;
-    const atOffice = working.viewerDepartmentName ? ` at ${working.viewerDepartmentName}` : "";
-    let note = `Checked in successfully${atOffice}!`;
+    const departmentId = visit.viewerDepartmentId;
+    const atOffice = visit.viewerDepartmentName ? ` at ${visit.viewerDepartmentName}` : "";
+    let note = `Serving visitor${atOffice}.`;
 
     if (departmentId) {
-      const stop = await addVisitStopAction(working.id, departmentId);
+      const stop = await addVisitStopAction(visit.id, departmentId);
       if (!stop.success) {
         note = /already/i.test(stop.message)
-          ? `Already checked in${atOffice}.`
-          : `Checked in${atOffice}. ${stop.message}`;
+          ? `Already serving this visitor${atOffice}.`
+          : `Could not start service${atOffice}. ${stop.message}`;
       }
     }
     autoScanRef.current = visit.id;
@@ -140,11 +135,11 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
 
     try {
       const fresh = await fetch(
-        `/api/visits/lookup?qr=${encodeURIComponent(working.qrCode ?? "")}`
+        `/api/visits/lookup?qr=${encodeURIComponent(visit.qrCode ?? "")}`
       ).then((r) => r.json());
       return fresh as VisitResult;
     } catch {
-      return working;
+      return visit;
     }
   }, []);
 
@@ -516,12 +511,17 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
               </div>
             )}
 
-            {result.status === "PENDING" && (
-              <Button onClick={handleCheckIn} disabled={isPending || autoBusy} className="w-full">
-                <LogIn className="h-4 w-4" />
-                {isPending ? "Processing..." : "Check In"}
-              </Button>
-            )}
+            {result.status === "PENDING" &&
+              (portal === "staff" ? (
+                <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
+                  Gate check-in is required before this office can serve the visitor.
+                </p>
+              ) : (
+                <Button onClick={handleCheckIn} disabled={isPending || autoBusy} className="w-full">
+                  <LogIn className="h-4 w-4" />
+                  {isPending ? "Processing..." : "Check In at Gate"}
+                </Button>
+              ))}
 
             {result.status === "CHECKED_IN" && (
               <>

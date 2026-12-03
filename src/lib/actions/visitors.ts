@@ -10,6 +10,7 @@ import { emailEnabled, sendQrEmail } from "@/lib/email";
 import { can, type Permission } from "@/lib/rbac";
 import { LIMITS, WINDOWS, rateLimit } from "@/lib/rate-limit";
 import { isUniqueViolation, nextReferenceCode } from "@/lib/reference";
+import { enqueueVisitStops, phQueueDay } from "@/lib/queue";
 import { formString, qrLookupSchema, registerVisitorSchema, uuidSchema } from "@/lib/validation";
 import { revalidatePortals } from "@/lib/revalidate";
 
@@ -355,49 +356,56 @@ export async function checkInAction(visitId: string): Promise<VisitActionState> 
   const id = uuidSchema.safeParse(visitId);
   if (!id.success) return { success: false, message: "Invalid visit." };
 
-  try {
-    const visit = await db.visit.findUnique({
-      where: { id: id.data },
-      select: { id: true, status: true, qrRevokedAt: true },
-    });
-    if (!visit) return { success: false, message: "Visit not found." };
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const visit = await db.visit.findUnique({
+        where: { id: id.data },
+        select: { id: true, status: true, qrRevokedAt: true },
+      });
+      if (!visit) return { success: false, message: "Visit not found." };
 
-    const transition = await transitionVisit(visit, "CHECKED_IN");
-    if (!transition.ok) return { success: false, message: transition.message };
+      const transition = await transitionVisit(visit, "CHECKED_IN");
+      if (!transition.ok) return { success: false, message: transition.message };
 
-    await db.visit.update({
-      where: { id: visit.id },
-      data: { status: "CHECKED_IN", actualArrival: transition.at, checkedInById: auth.user.userId },
-    });
+      await db.$transaction(async (tx) => {
+        await tx.visit.update({
+          where: { id: visit.id },
+          data: { status: "CHECKED_IN", actualArrival: transition.at, checkedInById: auth.user.userId },
+        });
+        await enqueueVisitStops(tx, visit.id, transition.at);
+      });
 
-    await recordAudit({
-      actorId: auth.user.userId,
-      actorEmail: auth.user.email,
-      action: "VISIT_CHECKED_IN",
-      result: "SUCCESS",
-      targetType: "visit",
-      targetId: visit.id,
-      ip: auth.ctx.ip,
-      userAgent: auth.ctx.userAgent,
-      requestId: auth.ctx.requestId,
-    });
-
-    revalidatePortals();
-    revalidatePath("/scanner");
-    revalidatePath("/visitors");
-    revalidatePath("/visitors/[id]", "page");
-    return { success: true, message: "Visitor checked in successfully!" };
-  } catch (error) {
-    console.error(
-      JSON.stringify({
-        level: "error",
-        event: "CHECKIN_ERROR",
+      await recordAudit({
+        actorId: auth.user.userId,
+        actorEmail: auth.user.email,
+        action: "VISIT_CHECKED_IN",
+        result: "SUCCESS",
+        targetType: "visit",
+        targetId: visit.id,
+        ip: auth.ctx.ip,
+        userAgent: auth.ctx.userAgent,
         requestId: auth.ctx.requestId,
-        error: error instanceof Error ? error.message : String(error),
-      })
-    );
-    return { success: false, message: "Failed to check in." };
+      });
+
+      revalidatePortals();
+      revalidatePath("/scanner");
+      revalidatePath("/visitors");
+      revalidatePath("/visitors/[id]", "page");
+      return { success: true, message: "Visitor checked in successfully!" };
+    } catch (error) {
+      if (isUniqueViolation(error) && attempt < 4) continue;
+      console.error(
+        JSON.stringify({
+          level: "error",
+          event: "CHECKIN_ERROR",
+          requestId: auth.ctx.requestId,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      );
+      return { success: false, message: "Failed to check in." };
+    }
   }
+  return { success: false, message: "Failed to check in." };
 }
 
 export async function checkOutAction(visitId: string, qrCode: string): Promise<VisitActionState> {
@@ -584,6 +592,7 @@ export async function addVisitStopAction(
         where: { id: planned.id },
         data: {
           checkedInAt: new Date(),
+          calledAt: new Date(),
           building: parsed.data.building ?? planned.building,
           ...(parsed.data.notes ? { notes: parsed.data.notes } : {}),
         },
@@ -608,6 +617,7 @@ export async function addVisitStopAction(
           departmentId: parsed.data.departmentId,
           building: parsed.data.building,
           checkedInAt: new Date(),
+          calledAt: new Date(),
           notes: parsed.data.notes,
         },
       });
@@ -626,6 +636,7 @@ export async function addVisitStopAction(
       meta: { departmentId: parsed.data.departmentId, planned: Boolean(planned) },
     });
 
+    revalidatePortals();
     revalidatePath("/scanner");
     revalidatePath("/visitors/[id]", "page");
     return { success: true, message: planned ? "Stop marked as visited." : "Stop logged." };
@@ -666,9 +677,10 @@ export async function checkInStopAction(stopId: string): Promise<VisitActionStat
       return { success: false, message: "Check the visitor in before marking a stop." };
     }
 
+    const now = new Date();
     await db.visitStop.update({
       where: { id: stop.id },
-      data: { checkedInAt: new Date() },
+      data: { checkedInAt: now, calledAt: now },
     });
 
     await recordAudit({
@@ -684,6 +696,7 @@ export async function checkInStopAction(stopId: string): Promise<VisitActionStat
       meta: { visitId: stop.visitId, departmentId: stop.departmentId },
     });
 
+    revalidatePortals();
     revalidatePath("/scanner");
     revalidatePath("/visitors/[id]", "page");
     return { success: true, message: "Stop marked as visited." };
@@ -698,6 +711,31 @@ export async function checkInStopAction(stopId: string): Promise<VisitActionStat
     );
     return { success: false, message: "Failed to mark stop as visited." };
   }
+}
+
+/** Pull the lowest waiting ticket for an office and start serving it. */
+export async function callNextInQueueAction(departmentId: string): Promise<VisitActionState> {
+  const auth = await guard("visit:transition", "VISIT_QUEUE_CALLED", departmentId);
+  if (!auth) return DENIED;
+
+  const deptId = uuidSchema.safeParse(departmentId);
+  if (!deptId.success) return { success: false, message: "Invalid office." };
+
+  const next = await db.visitStop.findFirst({
+    where: {
+      departmentId: deptId.data,
+      queueDay: phQueueDay(),
+      queuedAt: { not: null },
+      checkedInAt: null,
+      checkedOutAt: null,
+      visit: { status: "CHECKED_IN" },
+    },
+    orderBy: { queueNumber: "asc" },
+    select: { id: true },
+  });
+  if (!next) return { success: false, message: "No one is waiting in the queue." };
+
+  return checkInStopAction(next.id);
 }
 
 export async function checkOutStopAction(stopId: string): Promise<VisitActionState> {
@@ -734,6 +772,7 @@ export async function checkOutStopAction(stopId: string): Promise<VisitActionSta
       requestId: auth.ctx.requestId,
     });
 
+    revalidatePortals();
     revalidatePath("/scanner");
     revalidatePath("/visitors/[id]", "page");
     return { success: true, message: "Stop checked out." };

@@ -266,6 +266,10 @@ model VisitStop {
   purposeOther   String?
   hostName       String?
   hostPreference HostPreference @default(ANY)
+  queueNumber    Int?
+  queueDay       DateTime?      @db.Date
+  queuedAt       DateTime?
+  calledAt       DateTime?
   checkedInAt    DateTime?
   checkedOutAt   DateTime?
   notes          String?
@@ -273,8 +277,10 @@ model VisitStop {
   visit      Visit      @relation(fields: [visitId], references: [id], onDelete: Cascade)
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
 
+  @@unique([departmentId, queueDay, queueNumber])
   @@index([visitId])
   @@index([departmentId])
+  @@index([departmentId, queueDay])
   @@map("visit_stops")
 }
 

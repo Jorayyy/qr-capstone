@@ -83,9 +83,10 @@ export default async function VisitorsPage({
               method: true,
               department: { select: { name: true } },
               stops: {
-                where: { checkedInAt: { not: null } },
                 select: {
                   departmentId: true,
+                  queueNumber: true,
+                  queuedAt: true,
                   checkedInAt: true,
                   checkedOutAt: true,
                   department: { select: { name: true } },
@@ -188,9 +189,14 @@ export default async function VisitorsPage({
                   const active =
                     v.visits.find((visit) => visit.status === "CHECKED_IN") ??
                     v.visits.find((visit) => visit.status === "PENDING");
-                  const openStop = active?.stops.find((stop) => !stop.checkedOutAt);
-                  const locationName = openStop?.department.name ?? active?.department.name;
-                  const since = openStop?.checkedInAt ?? active?.actualArrival ?? null;
+                  const insideStop = active?.stops.find((stop) => stop.checkedInAt && !stop.checkedOutAt);
+                  const queuedStop = active?.stops.find(
+                    (stop) => stop.queuedAt && !stop.checkedInAt && !stop.checkedOutAt
+                  );
+                  const locationName =
+                    insideStop?.department.name ?? queuedStop?.department.name ?? active?.department.name;
+                  const since =
+                    insideStop?.checkedInAt ?? queuedStop?.queuedAt ?? active?.actualArrival ?? null;
                   return (
                     <tr key={v.id}>
                       <td className="px-5 py-3 font-medium">
@@ -221,18 +227,25 @@ export default async function VisitorsPage({
                       <td className="px-5 py-3">
                         {active ? (
                           <div className="space-y-1">
-                            <Badge tone={active.status === "CHECKED_IN" ? "green" : "amber"}>
-                              {active.status === "CHECKED_IN" ? "Inside" : "In queue"}
-                            </Badge>
+                            {active.status === "CHECKED_IN" ? (
+                              <Badge tone={insideStop ? "green" : "brand"}>
+                                {insideStop ? "Inside" : "In queue"}
+                              </Badge>
+                            ) : (
+                              <Badge tone="amber">Expected</Badge>
+                            )}
                             <p className="text-xs text-[var(--muted)]">
                               {locationName ?? "—"}
                               {active.status === "CHECKED_IN"
                                 ? since
-                                  ? ` · ${timeLabel(since)} (${elapsed(since)})`
+                                  ? ` · ${insideStop ? "" : "queued "}${timeLabel(since)} (${elapsed(since)})`
                                   : ""
                                 : active.expectedArrival
                                   ? ` · expected ${timeLabel(active.expectedArrival)}`
                                   : ""}
+                              {!insideStop && queuedStop?.queueNumber
+                                ? ` · ticket #${queuedStop.queueNumber}`
+                                : ""}
                             </p>
                           </div>
                         ) : (

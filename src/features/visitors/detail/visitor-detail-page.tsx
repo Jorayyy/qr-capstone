@@ -127,6 +127,9 @@ export default async function VisitorDetailPage({
     visitor.visits.find((v) => v.status === "PENDING") ??
     null;
   const activeStop = activeVisit?.stops.find((stop) => stop.checkedInAt && !stop.checkedOutAt) ?? null;
+  const queuedStop =
+    activeVisit?.stops.find((stop) => stop.queuedAt && !stop.checkedInAt && !stop.checkedOutAt) ?? null;
+  const currentStop = activeStop ?? queuedStop;
 
   const qrImages = new Map(
     await Promise.all(
@@ -246,25 +249,25 @@ export default async function VisitorDetailPage({
                 </div>
                 <div>
                   <p className="text-xs text-[var(--muted)]">
-                    {activeVisit.status === "CHECKED_IN" ? "Current office" : "Expected office"}
+                    {activeStop ? "Current office" : queuedStop ? "Queue at" : "Expected office"}
                   </p>
                   <p className="mt-1 font-medium">
-                    {activeStop?.department.name ?? activeVisit.department.name}
+                    {currentStop?.department.name ?? activeVisit.department.name}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-[var(--muted)]">
-                    {activeVisit.status === "CHECKED_IN" ? "Inside for" : "Checked in"}
+                    {activeStop ? "Inside for" : queuedStop ? "In queue for" : "Checked in"}
                   </p>
                   <p className="mt-1 font-medium">
-                    {activeVisit.status === "CHECKED_IN"
-                      ? formatDuration(activeStop?.checkedInAt ?? activeVisit.actualArrival, null)
-                      : formatDate(activeVisit.actualArrival)}
+                    {queuedStop
+                      ? formatDuration(queuedStop.queuedAt, null)
+                      : formatDuration(activeStop?.checkedInAt ?? activeVisit.actualArrival, null)}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-[var(--muted)]">Host</p>
-                  <p className="mt-1 font-medium">{activeStop?.hostName ?? activeVisit.hostName ?? "Any"}</p>
+                  <p className="mt-1 font-medium">{currentStop?.hostName ?? activeVisit.hostName ?? "Any"}</p>
                 </div>
                 <div>
                   <p className="text-xs text-[var(--muted)]">Purpose</p>
@@ -278,8 +281,12 @@ export default async function VisitorDetailPage({
                   <p className="text-xs text-[var(--muted)]">Next step</p>
                   <p className="mt-1 font-medium">
                     {activeVisit.status === "PENDING"
-                      ? "Waiting for check-in at the office scanner."
-                      : "Check-out is recorded by scanning this pass at the scanner."}
+                      ? "Waiting for check-in at the gate."
+                      : queuedStop
+                        ? `Waiting in the ${queuedStop.department.name} queue${
+                            queuedStop.queueNumber ? ` (ticket #${queuedStop.queueNumber})` : ""
+                          }.`
+                        : "Check-out is recorded by scanning this pass at the scanner."}
                   </p>
                 </div>
               </div>
