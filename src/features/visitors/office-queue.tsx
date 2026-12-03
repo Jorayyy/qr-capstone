@@ -32,7 +32,17 @@ function purposeLabel(
 }
 
 /** Live numbered queue and current visitor transactions for one office. */
-export async function OfficeQueue({ departmentId }: { departmentId: string }) {
+export async function OfficeQueue({
+  departmentId,
+  title = "Office queue",
+  subtitle = "Numbered queue after gate check-in, and visitors currently at your office",
+  visitorBasePath = "/staff/visitors",
+}: {
+  departmentId: string;
+  title?: string;
+  subtitle?: string;
+  visitorBasePath?: string;
+}) {
   const { start, end } = manilaDayBounds(todayIso());
 
   const [waiting, serving, expected] = await Promise.all([
@@ -120,8 +130,8 @@ export async function OfficeQueue({ departmentId }: { departmentId: string }) {
   return (
     <Card>
       <CardHeader
-        title="Office queue"
-        subtitle="Numbered queue after gate check-in, and visitors currently at your office"
+        title={title}
+        subtitle={subtitle}
         action={<CallNextButton departmentId={departmentId} disabled={waiting.length === 0} />}
       />
 
@@ -246,7 +256,7 @@ export async function OfficeQueue({ departmentId }: { departmentId: string }) {
                       </p>
                     </div>
                     <Link
-                      href={`/staff/visitors/${visit.visitor.id}`}
+                      href={`${visitorBasePath}/${visit.visitor.id}`}
                       className="text-[var(--brand)] hover:underline"
                       aria-label={`Open ${name}`}
                     >
