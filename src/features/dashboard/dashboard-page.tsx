@@ -56,39 +56,41 @@ export default async function DashboardPage({
 
       <DashboardOverview period={period} />
 
-      <Card>
-        <CardHeader title="Office queue" subtitle="Choose an office to manage its queue" />
-        <form className="flex flex-wrap items-end gap-3 p-5">
-          <input type="hidden" name="period" value={period} />
-          <label className="min-w-56 flex-1 text-xs font-medium text-[var(--muted)]">
-            Office
-            <Select name="dept" defaultValue={selected?.id ?? ""} className="mt-1">
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                  {department.building ? ` (${department.building})` : ""}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <Button type="submit" variant="secondary">
-            View queue
-          </Button>
-        </form>
-      </Card>
-
-      {selected ? (
-        <OfficeQueue
-          departmentId={selected.id}
-          title={`${selected.name} queue`}
-          subtitle="Gate check-in queue and current transactions for this office"
-          visitorBasePath="/admin/visitors"
-        />
-      ) : (
+      <div id="office-queue" className="space-y-6 scroll-mt-6">
         <Card>
-          <EmptyState title="No offices yet" hint="Add a department to start managing visitor queues." />
+          <CardHeader title="Office queue" subtitle="Choose an office to manage its queue" />
+          <form action="/admin/dashboard#office-queue" className="flex flex-wrap items-end gap-3 p-5">
+            <input type="hidden" name="period" value={period} />
+            <label className="min-w-56 flex-1 text-xs font-medium text-[var(--muted)]">
+              Office
+              <Select name="dept" defaultValue={selected?.id ?? ""} className="mt-1">
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                    {department.building ? ` (${department.building})` : ""}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <Button type="submit" variant="secondary">
+              View queue
+            </Button>
+          </form>
         </Card>
-      )}
+
+        {selected ? (
+          <OfficeQueue
+            departmentId={selected.id}
+            title={`${selected.name} queue`}
+            subtitle="Gate check-in queue and current transactions for this office"
+            visitorBasePath="/admin/visitors"
+          />
+        ) : (
+          <Card>
+            <EmptyState title="No offices yet" hint="Add a department to start managing visitor queues." />
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
