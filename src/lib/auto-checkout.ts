@@ -23,6 +23,26 @@ export async function getCampusClosingMinute(): Promise<number> {
  */
 export async function autoCheckOutOverdueVisits(): Promise<number> {
   try {
+    // Pre-registrations that were never scanned in past their QR expiry are stale.
+    const expiredPending = await db.visit.findMany({
+      where: { status: "PENDING", qrExpiresAt: { lt: new Date() } },
+      select: { id: true },
+    });
+    for (const visit of expiredPending) {
+      const updated = await db.visit.updateMany({
+        where: { id: visit.id, status: "PENDING" },
+        data: { status: "CANCELLED" },
+      });
+      if (updated.count === 0) continue;
+      await recordAudit({
+        action: "VISIT_AUTO_CANCELLED",
+        result: "SUCCESS",
+        targetType: "visit",
+        targetId: visit.id,
+        meta: { reason: "qr_expired" },
+      });
+    }
+
     const campusMinute = await getCampusClosingMinute();
     const visits = await db.visit.findMany({
       where: { status: "CHECKED_IN" },

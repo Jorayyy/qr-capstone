@@ -29,3 +29,12 @@ export function manilaParts(d: Date): {
 export function manilaMidnight(year: number, month: number, day: number): Date {
   return new Date(Date.UTC(year, month, day) - PH_OFFSET_MS);
 }
+
+/** True when `value` falls on a Manila calendar day before `ref`'s day. */
+export function isBeforeManilaDay(value: Date, ref: Date): boolean {
+  const a = manilaParts(value);
+  const b = manilaParts(ref);
+  if (a.year !== b.year) return a.year < b.year;
+  if (a.month !== b.month) return a.month < b.month;
+  return a.day < b.day;
+}

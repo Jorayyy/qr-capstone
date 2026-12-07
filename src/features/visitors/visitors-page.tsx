@@ -10,7 +10,7 @@ import { Search } from "lucide-react";
 import { DeleteVisitorButton } from "./actions-client";
 import { currentPortal } from "@/lib/portal-server";
 import { portalHref } from "@/lib/portal";
-import { PH_TZ } from "@/lib/ph-time";
+import { isBeforeManilaDay, manilaParts, PH_TZ } from "@/lib/ph-time";
 
 function timeLabel(value: Date | null | undefined): string {
   if (!value) return "—";
@@ -26,6 +26,29 @@ function elapsed(from: Date | null | undefined): string {
   const minutes = Math.max(0, Math.floor((Date.now() - from.getTime()) / 60000));
   const hours = Math.floor(minutes / 60);
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+function expectedLabel(value: Date, method: string, now: Date): string {
+  const parts = manilaParts(value);
+  const today = manilaParts(now);
+  const sameDay =
+    parts.year === today.year && parts.month === today.month && parts.day === today.day;
+  const date = sameDay
+    ? "today"
+    : value.toLocaleDateString("en-PH", {
+        timeZone: PH_TZ,
+        month: "short",
+        day: "numeric",
+      });
+  const time =
+    parts.hour === 0 && method === "PRE_REGISTERED"
+      ? "any time"
+      : value.toLocaleTimeString("en-PH", {
+          timeZone: PH_TZ,
+          hour: "numeric",
+          minute: "2-digit",
+        });
+  return `${date}, ${time}`;
 }
 
 export default async function VisitorsPage({
@@ -81,6 +104,7 @@ export default async function VisitorsPage({
               expectedArrival: true,
               actualArrival: true,
               method: true,
+              createdAt: true,
               department: { select: { name: true } },
               stops: {
                 select: {
@@ -109,6 +133,8 @@ export default async function VisitorsPage({
       requestId: ctx.requestId,
     });
   }
+
+  const now = new Date();
 
   return (
     <div>
@@ -188,7 +214,11 @@ export default async function VisitorsPage({
                   const offices = [...new Set(v.visits.map((visit) => visit.department?.name).filter(Boolean))] as string[];
                   const active =
                     v.visits.find((visit) => visit.status === "CHECKED_IN") ??
-                    v.visits.find((visit) => visit.status === "PENDING");
+                    v.visits.find(
+                      (visit) =>
+                        visit.status === "PENDING" &&
+                        !isBeforeManilaDay(visit.expectedArrival ?? visit.createdAt, now)
+                    );
                   const insideStop = active?.stops.find((stop) => stop.checkedInAt && !stop.checkedOutAt);
                   const queuedStop = active?.stops.find(
                     (stop) => stop.queuedAt && !stop.checkedInAt && !stop.checkedOutAt
@@ -240,9 +270,11 @@ export default async function VisitorsPage({
                                 ? since
                                   ? ` · ${insideStop ? "" : "queued "}${timeLabel(since)} (${elapsed(since)})`
                                   : ""
-                                : active.expectedArrival
-                                  ? ` · expected ${timeLabel(active.expectedArrival)}`
-                                  : ""}
+                                : ` · expected ${expectedLabel(
+                                    active.expectedArrival ?? active.createdAt,
+                                    active.method,
+                                    now
+                                  )}`}
                               {!insideStop && queuedStop?.queueNumber
                                 ? ` · ticket #${queuedStop.queueNumber}`
                                 : ""}
