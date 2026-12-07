@@ -303,7 +303,9 @@ export default async function VisitorDetailPage({
                 const qr = qrImages.get(v.id);
                 return {
                 id: v.id,
-                label: `${formatDate(v.createdAt)} — ${v.referenceCode}`,
+                date: formatDate(v.createdAt),
+                shortRef: v.referenceCode.split("-").pop() ?? v.referenceCode,
+                status: v.status,
                 content: (
                 <div key={v.id} className="space-y-4 p-5">
                   {/* Summary */}
