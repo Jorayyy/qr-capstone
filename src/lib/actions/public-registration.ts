@@ -107,8 +107,8 @@ export async function registerPublicAction(input: unknown): Promise<PublicRegist
           idType: data.idType,
           idTypeOther: data.idTypeOther ?? null,
           idNumber: data.idNumber,
-          ...(data.photoUrl ? { photoUrl: data.photoUrl } : {}),
-          ...(data.idPhotoUrl ? { idPhotoUrl: data.idPhotoUrl } : {}),
+          photoUrl: data.photoUrl ?? null,
+          idPhotoUrl: data.idPhotoUrl ?? null,
         },
       });
     } else {

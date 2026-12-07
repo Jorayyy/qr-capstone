@@ -204,8 +204,8 @@ export async function registerVisitorAction(
           idType: input.idType,
           idTypeOther: input.idTypeOther ?? null,
           idNumber: input.idNumber,
-          ...(input.photoUrl ? { photoUrl: input.photoUrl } : {}),
-          ...(input.idPhotoUrl ? { idPhotoUrl: input.idPhotoUrl } : {}),
+          photoUrl: input.photoUrl ?? null,
+          idPhotoUrl: input.idPhotoUrl ?? null,
         },
       });
     } else {
