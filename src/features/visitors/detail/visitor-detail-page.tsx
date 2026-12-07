@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { db } from "@/lib/db";
-import { PH_TZ } from "@/lib/ph-time";
+import { manilaParts, PH_TZ } from "@/lib/ph-time";
 import { getRequestContext, requirePermission } from "@/lib/auth";
 import { currentPortal } from "@/lib/portal-server";
 import { portalHref } from "@/lib/portal";
@@ -44,6 +44,18 @@ function formatDay(d: Date | null) {
     day: "numeric",
     year: "numeric",
   });
+}
+
+/** Pre-registered passes use a midnight start to mean "any time that day". */
+function expectedArrivalLabel(d: Date, method: string): string {
+  const parts = manilaParts(d);
+  if (parts.hour === 0 && method === "PRE_REGISTERED") {
+    const today = manilaParts(new Date());
+    const sameDay =
+      parts.year === today.year && parts.month === today.month && parts.day === today.day;
+    return sameDay ? "Any time today" : `Any time on ${formatDay(d)}`;
+  }
+  return formatDate(d);
 }
 
 function formatSpan(diffMs: number): string {
@@ -230,54 +242,23 @@ export default async function VisitorDetailPage({
                 </div>
               </div>
             ) : (
-              <div className="grid gap-4 p-5 text-sm sm:grid-cols-2 xl:grid-cols-4">
-                <div>
-                  <p className="text-xs text-[var(--muted)]">Status</p>
-                  <p className="mt-1">
+              <div className="space-y-4 p-5">
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <Badge tone={STATUS_BADGE[activeVisit.status]?.tone}>
                       {activeVisit.status.replace("_", " ")}
                     </Badge>
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-[var(--muted)]">Reference</p>
-                  <p className="mt-1 font-mono text-xs font-semibold text-[var(--brand)]">
-                    {activeVisit.referenceCode}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-[var(--muted)]">
-                    {activeStop ? "Current office" : queuedStop ? "Queue at" : "Expected office"}
-                  </p>
-                  <p className="mt-1 font-medium">
-                    {currentStop?.department.name ?? activeVisit.department.name}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-[var(--muted)]">
-                    {activeStop ? "Inside for" : queuedStop ? "In queue for" : "Checked in"}
-                  </p>
-                  <p className="mt-1 font-medium">
-                    {queuedStop
-                      ? formatDuration(queuedStop.queuedAt, null)
-                      : formatDuration(activeStop?.checkedInAt ?? activeVisit.actualArrival, null)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-[var(--muted)]">Host</p>
-                  <p className="mt-1 font-medium">{currentStop?.hostName ?? activeVisit.hostName ?? "Any"}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-[var(--muted)]">Purpose</p>
-                  <p className="mt-1 font-medium">
-                    {activeVisit.purpose === "OTHER" && activeVisit.purposeOther
-                      ? activeVisit.purposeOther
-                      : activeVisit.purpose.replace("_", " ")}
-                  </p>
-                </div>
-                <div className="sm:col-span-2">
-                  <p className="text-xs text-[var(--muted)]">Next step</p>
-                  <p className="mt-1 font-medium">
+                    <span className="font-mono text-xs font-semibold text-[var(--brand)]">
+                      {activeVisit.referenceCode}
+                    </span>
+                    <span className="ml-auto text-xs text-[var(--muted)]">
+                      {activeStop ? "Current office" : queuedStop ? "Queue at" : "Expected office"}:{" "}
+                      <span className="font-medium text-[var(--foreground)]">
+                        {currentStop?.department.name ?? activeVisit.department.name}
+                      </span>
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm font-medium">
                     {activeVisit.status === "PENDING"
                       ? "Waiting for check-in at the gate."
                       : queuedStop
@@ -287,6 +268,59 @@ export default async function VisitorDetailPage({
                         : "Check-out is recorded by scanning this pass at the scanner."}
                   </p>
                 </div>
+
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4">
+                  {activeVisit.status === "PENDING" ? (
+                    <div>
+                      <dt className="text-xs text-[var(--muted)]">Expected arrival</dt>
+                      <dd className="mt-1 font-medium">
+                        {activeVisit.expectedArrival
+                          ? expectedArrivalLabel(activeVisit.expectedArrival, activeVisit.method)
+                          : "Not yet"}
+                      </dd>
+                    </div>
+                  ) : queuedStop ? (
+                    <>
+                      <div>
+                        <dt className="text-xs text-[var(--muted)]">Queued</dt>
+                        <dd className="mt-1 font-medium">{formatDate(queuedStop.queuedAt)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-[var(--muted)]">In queue for</dt>
+                        <dd className="mt-1 font-medium">{formatDuration(queuedStop.queuedAt, null)}</dd>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <dt className="text-xs text-[var(--muted)]">Checked in</dt>
+                        <dd className="mt-1 font-medium">
+                          {formatDate(activeStop?.checkedInAt ?? activeVisit.actualArrival)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-[var(--muted)]">Inside for</dt>
+                        <dd className="mt-1 font-medium">
+                          {formatDuration(activeStop?.checkedInAt ?? activeVisit.actualArrival, null)}
+                        </dd>
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <dt className="text-xs text-[var(--muted)]">Host</dt>
+                    <dd className="mt-1 font-medium">
+                      {currentStop?.hostName ?? activeVisit.hostName ?? "No specific host"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[var(--muted)]">Purpose</dt>
+                    <dd className="mt-1 font-medium">
+                      {activeVisit.purpose === "OTHER" && activeVisit.purposeOther
+                        ? activeVisit.purposeOther
+                        : activeVisit.purpose.replace("_", " ")}
+                    </dd>
+                  </div>
+                </dl>
               </div>
             )}
           </Card>
