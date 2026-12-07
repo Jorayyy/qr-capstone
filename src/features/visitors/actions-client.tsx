@@ -9,7 +9,7 @@ import {
   deleteVisitorAction,
   type VisitActionState,
 } from "@/lib/actions/visitors";
-import { LogIn, Ban, ScanLine } from "lucide-react";
+import { LogIn, Ban, ScanLine, Copy, Check } from "lucide-react";
 
 type VisitStatus = "PENDING" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED";
 
@@ -86,6 +86,27 @@ export function VisitControls({
         </span>
       )}
     </div>
+  );
+}
+
+export function CopyCodeButton({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard unavailable; leave the label unchanged
+    }
+  }
+
+  return (
+    <Button variant="secondary" className="min-h-0 px-2.5 py-1 text-xs" onClick={copy}>
+      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? "Copied" : "Copy QR code"}
+    </Button>
   );
 }
 

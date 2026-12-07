@@ -8,15 +8,13 @@ import { currentPortal } from "@/lib/portal-server";
 import { portalHref } from "@/lib/portal";
 import { recordAudit } from "@/lib/audit";
 import { Card, CardHeader, Badge, EmptyState, PageHeader, Avatar, buttonClass, cx } from "@/components/ui";
-import { VisitControls } from "../actions-client";
+import { VisitControls, CopyCodeButton } from "../actions-client";
 import {
   Mail,
   Phone,
   Building2,
   CreditCard,
   MapPin,
-  User,
-  Car,
   QrCode,
   Clock,
   Download,
@@ -307,113 +305,148 @@ export default async function VisitorDetailPage({
                 id: v.id,
                 label: `${formatDate(v.createdAt)} — ${v.referenceCode}`,
                 content: (
-                <div key={v.id} className="p-5">
-                  {/* Header row: date, dept, purpose, status */}
-                  <div className="flex flex-wrap items-center gap-4 text-sm">
-                    <span className="font-medium">{formatDate(v.createdAt)}</span>
-                    <span className="font-mono text-xs font-semibold text-[var(--brand)]">{v.referenceCode}</span>
-                    <span className="text-[var(--muted)]">{v.department.name}</span>
-                    <span className="text-[var(--muted)]">{v.purpose === "OTHER" && v.purposeOther ? v.purposeOther : v.purpose.replace("_", " ")}</span>
-                    <Badge tone={STATUS_BADGE[v.status]?.tone}>{v.status.replace("_", " ")}</Badge>
+                <div key={v.id} className="space-y-4 p-5">
+                  {/* Summary */}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="text-sm font-semibold">{formatDate(v.createdAt)}</span>
+                      <span className="font-mono text-xs font-semibold text-[var(--brand)]">{v.referenceCode}</span>
+                      <Badge tone={STATUS_BADGE[v.status]?.tone}>{v.status.replace("_", " ")}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      {v.department.name} ·{" "}
+                      {v.purpose === "OTHER" && v.purposeOther ? v.purposeOther : v.purpose.replace("_", " ")}
+                    </p>
                   </div>
 
-                  <div className="mt-1 text-xs text-[var(--muted)]">
-                    Pass valid {formatDate(v.validFrom)} — {formatDate(v.qrExpiresAt)}
-                    {v.consentedAt && (
-                      <span className="ml-2">
-                        · Privacy consent v{v.consentVersion ?? "1.0"} on {formatDate(v.consentedAt)}
-                      </span>
-                    )}
+                  {/* Timing */}
+                  <div className="grid grid-cols-3 gap-3 rounded-lg border border-[var(--border)] p-3">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">In</p>
+                      <p className="mt-0.5 text-sm font-medium">{formatDate(v.actualArrival)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Out</p>
+                      <p className="mt-0.5 text-sm font-medium">{formatDate(v.actualDeparture)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Duration</p>
+                      <p className="mt-0.5 text-sm font-medium">
+                        {v.actualArrival ? formatDuration(v.actualArrival, v.actualDeparture) : "—"}
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Check-in/out + duration */}
-                  <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[var(--muted)]">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      In: {formatDate(v.actualArrival)}
-                    </span>
-                    <span>Out: {formatDate(v.actualDeparture)}</span>
-                    {v.actualArrival && (
-                      <span className="font-medium text-[var(--foreground)]">
-                        Duration: {formatDuration(v.actualArrival, v.actualDeparture)}
-                      </span>
-                    )}
+                  {/* Pass */}
+                  <div>
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">Pass</p>
+                    <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] p-3">
+                      <div className="relative shrink-0">
+                        <img
+                          src={qr?.image}
+                          alt={`QR code ${v.qrCode}`}
+                          className={cx(
+                            "h-14 w-14 rounded-md border border-[var(--border)] bg-[var(--surface)] p-1",
+                            qr?.inactive && "opacity-40"
+                          )}
+                        />
+                        {qr?.inactive && (
+                          <span className="absolute inset-0 flex items-center justify-center rounded-md bg-[var(--surface)]/60 text-[9px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                            {qr.inactive}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <CopyCodeButton value={v.qrCode} />
+                        {!qr?.inactive && (
+                          <a
+                            href={qr?.image}
+                            download={`QR-${visitor.firstName}-${visitor.lastName}-${v.qrCode}.png`}
+                            className={buttonClass("secondary", "min-h-0 px-2.5 py-1 text-xs")}
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Download
+                          </a>
+                        )}
+                        <a
+                          href={`/pass/${v.qrCode}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={buttonClass("secondary", "min-h-0 px-2.5 py-1 text-xs")}
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          Open pass
+                        </a>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Host + Vehicle info */}
-                  {(v.hostName || v.hostDepartment || v.vehicleType || v.vehicleModel || v.vehiclePlateNumber) && (
-                    <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-                      {v.hostName && (
-                        <span className="flex items-center gap-1 text-[var(--muted)]">
-                          <User className="h-3 w-3" />
-                          Host: {v.hostName}
-                          {v.hostDepartment && ` (${v.hostDepartment})`}
-                        </span>
-                      )}
-                      {(v.vehicleType || v.vehicleModel || v.vehicleColor || v.vehiclePlateNumber) && (
-                        <span className="flex items-center gap-1 text-[var(--muted)]">
-                          <Car className="h-3 w-3" />
-                          Vehicle: {[v.vehicleType, v.vehicleModel, v.vehicleColor, v.vehiclePlateNumber].filter(Boolean).join(" — ")}
-                        </span>
-                      )}
+                  {/* Secondary details */}
+                  {(v.hostName ||
+                    v.hostDepartment ||
+                    v.vehicleType ||
+                    v.vehicleModel ||
+                    v.vehicleColor ||
+                    v.vehiclePlateNumber ||
+                    v.validFrom ||
+                    v.qrExpiresAt ||
+                    v.consentedAt) && (
+                    <div>
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+                        Details
+                      </p>
+                      <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2">
+                        {(v.hostName || v.hostDepartment) && (
+                          <div className="flex gap-1.5">
+                            <dt className="shrink-0 text-[var(--muted)]">Host</dt>
+                            <dd className="font-medium">
+                              {v.hostName ?? "—"}
+                              {v.hostDepartment && (
+                                <span className="text-[var(--muted)]"> ({v.hostDepartment})</span>
+                              )}
+                            </dd>
+                          </div>
+                        )}
+                        {(v.vehicleType || v.vehicleModel || v.vehicleColor || v.vehiclePlateNumber) && (
+                          <div className="flex gap-1.5">
+                            <dt className="shrink-0 text-[var(--muted)]">Vehicle</dt>
+                            <dd className="font-medium">
+                              {[v.vehicleType, v.vehicleModel, v.vehicleColor, v.vehiclePlateNumber]
+                                .filter(Boolean)
+                                .join(" — ")}
+                            </dd>
+                          </div>
+                        )}
+                        <div className="flex gap-1.5">
+                          <dt className="shrink-0 text-[var(--muted)]">Pass valid</dt>
+                          <dd className="font-medium">
+                            {formatDate(v.validFrom)} — {formatDate(v.qrExpiresAt)}
+                          </dd>
+                        </div>
+                        {v.consentedAt && (
+                          <div className="flex gap-1.5">
+                            <dt className="shrink-0 text-[var(--muted)]">Consent</dt>
+                            <dd className="font-medium">
+                              v{v.consentVersion ?? "1.0"} on {formatDate(v.consentedAt)}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
                     </div>
                   )}
-
-                  {/* QR code reference */}
-                  <div className="mt-3 flex items-center gap-3">
-                    <div className="relative">
-                      <img
-                        src={qr?.image}
-                        alt={`QR code ${v.qrCode}`}
-                        className={`h-20 w-20 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 ${
-                          qr?.inactive ? "opacity-40" : ""
-                        }`}
-                      />
-                      {qr?.inactive && (
-                        <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-[var(--surface)]/60 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                          {qr.inactive}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex min-w-0 flex-col items-start gap-2">
-                      <div className="flex items-center gap-1 text-xs text-[var(--muted)]">
-                        <QrCode className="h-3 w-3 shrink-0" />
-                        <span className="font-mono break-all">{v.qrCode}</span>
-                      </div>
-                      {!qr?.inactive && (
-                        <a
-                          href={qr?.image}
-                          download={`QR-${visitor.firstName}-${visitor.lastName}-${v.qrCode}.png`}
-                          className={buttonClass("secondary", "min-h-0 w-fit px-2.5 py-1 text-xs")}
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Download QR
-                        </a>
-                      )}
-                      <a
-                        href={`/pass/${v.qrCode}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={buttonClass("secondary", "min-h-0 w-fit px-2.5 py-1 text-xs")}
-                      >
-                        <QrCode className="h-3.5 w-3.5" />
-                        Open pass
-                      </a>
-                    </div>
-                  </div>
 
                   {/* Admin-controlled entry/exit (works without scanning) */}
                   <VisitControls visitId={v.id} status={v.status} />
 
                   {/* Building stops */}
                   {v.stops.length > 0 && (
-                    <div className="mt-3 rounded-lg bg-[var(--surface-muted)] p-3">
-                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+                    <div>
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
                         Building Stops ({v.stops.length})
                       </p>
-                      <div className="space-y-1.5">
+                      <div className="space-y-1.5 rounded-lg bg-[var(--surface-muted)] p-3">
                         {v.stops.map((stop, i) => (
-                          <div key={stop.id} className="flex items-center gap-3 text-xs">
+                          <div key={stop.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--brand)] text-[10px] font-semibold text-white">
                               {i + 1}
                             </span>
