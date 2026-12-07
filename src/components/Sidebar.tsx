@@ -82,20 +82,19 @@ export function Sidebar({ userName, userRole, portal }: SidebarProps) {
   return (
     <aside className="no-print flex h-full w-64 flex-col border-r border-[var(--border)] bg-[var(--surface)]">
       <div className="border-b border-[var(--border)] px-5 py-5">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-white p-1 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-white p-1.5 shadow-xs">
             <img src="/logo.png" alt="EVSU Logo" className="h-full w-full object-contain" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold leading-tight tracking-tight text-[var(--foreground)]">
+            <p className="text-[15px] font-semibold leading-tight tracking-tight text-[var(--foreground)]">
               Visitor Management
             </p>
-            <p className="mt-1 text-[10px] font-medium uppercase leading-[1.5] tracking-[0.14em] text-[var(--muted)]">
+            <p className="mt-1 text-[10px] font-medium uppercase leading-snug tracking-[0.12em] text-[var(--muted)]">
               Eastern Visayas State University
             </p>
           </div>
         </div>
-        <div className="mt-4 h-0.5 w-10 bg-[var(--accent)]" />
       </div>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
