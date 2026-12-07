@@ -456,7 +456,7 @@ export async function checkOutAction(visitId: string, qrCode: string): Promise<V
     });
     await db.visitStop.updateMany({
       where: { visitId: visit.id, checkedInAt: { not: null }, checkedOutAt: null },
-      data: { checkedOutAt: transition.at },
+      data: { checkedOutAt: transition.at, closedByVisitCheckout: true },
     });
 
     await recordAudit({
@@ -486,6 +486,84 @@ export async function checkOutAction(visitId: string, qrCode: string): Promise<V
       })
     );
     return { success: false, message: "Failed to check out." };
+  }
+}
+
+const CHECKOUT_UNDO_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * Reverts a check-out the same guard just recorded (accidental exit scan).
+ * Reopens only the stops tagged as closed by this visit check-out.
+ */
+export async function undoCheckOutAction(visitId: string): Promise<VisitActionState> {
+  const auth = await guard("visit:transition", "VISIT_CHECKOUT_UNDONE", visitId);
+  if (!auth) return DENIED;
+
+  const id = uuidSchema.safeParse(visitId);
+  if (!id.success) return { success: false, message: "Invalid visit." };
+
+  try {
+    const visit = await db.visit.findUnique({
+      where: { id: id.data },
+      select: { id: true, status: true, checkedOutById: true, actualDeparture: true },
+    });
+    if (!visit) return { success: false, message: "Visit not found." };
+    if (visit.status !== "CHECKED_OUT" || !visit.actualDeparture) {
+      return { success: false, message: "This visit is not checked out." };
+    }
+    if (visit.checkedOutById !== auth.user.userId) {
+      return { success: false, message: "Only the guard who checked out this visit can undo it." };
+    }
+    if (Date.now() - visit.actualDeparture.getTime() > CHECKOUT_UNDO_WINDOW_MS) {
+      return { success: false, message: "Too late to undo this check-out." };
+    }
+
+    const updated = await db.visit.updateMany({
+      where: {
+        id: visit.id,
+        status: "CHECKED_OUT",
+        checkedOutById: auth.user.userId,
+        actualDeparture: visit.actualDeparture,
+      },
+      data: { status: "CHECKED_IN", actualDeparture: null, checkedOutById: null },
+    });
+    if (updated.count === 0) {
+      return { success: false, message: "This visit has changed. Refresh and try again." };
+    }
+
+    const reopened = await db.visitStop.updateMany({
+      where: { visitId: visit.id, closedByVisitCheckout: true },
+      data: { checkedOutAt: null, closedByVisitCheckout: false },
+    });
+
+    await recordAudit({
+      actorId: auth.user.userId,
+      actorEmail: auth.user.email,
+      action: "VISIT_CHECKOUT_UNDONE",
+      result: "SUCCESS",
+      targetType: "visit",
+      targetId: visit.id,
+      ip: auth.ctx.ip,
+      userAgent: auth.ctx.userAgent,
+      requestId: auth.ctx.requestId,
+      meta: { reopenedStops: reopened.count },
+    });
+
+    revalidatePortals();
+    revalidatePath("/scanner");
+    revalidatePath("/visitors");
+    revalidatePath("/visitors/[id]", "page");
+    return { success: true, message: "Check-out undone." };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "CHECKOUT_UNDO_ERROR",
+        requestId: auth.ctx.requestId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    );
+    return { success: false, message: "Failed to undo check-out." };
   }
 }
 

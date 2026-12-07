@@ -272,6 +272,7 @@ model VisitStop {
   calledAt       DateTime?
   checkedInAt    DateTime?
   checkedOutAt   DateTime?
+  closedByVisitCheckout Boolean @default(false)
   notes          String?
 
   visit      Visit      @relation(fields: [visitId], references: [id], onDelete: Cascade)

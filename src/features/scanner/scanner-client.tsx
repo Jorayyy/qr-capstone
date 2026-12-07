@@ -2,10 +2,10 @@
 
 import { useCallback, useRef, useState, useTransition } from "react";
 import { Card, CardHeader, Input, Button, Badge, Select, buttonClass } from "@/components/ui";
-import { checkInAction, checkOutAction, addVisitStopAction, checkInStopAction, checkOutStopAction } from "@/lib/actions/visitors";
+import { checkInAction, checkOutAction, undoCheckOutAction, addVisitStopAction, checkInStopAction, checkOutStopAction } from "@/lib/actions/visitors";
 import { PH_TZ } from "@/lib/ph-time";
 import type { Portal } from "@/lib/portal";
-import { QrCode, Search, CheckCircle, XCircle, LogIn, LogOut, Camera, X, Keyboard, MapPin, Plus, Upload } from "lucide-react";
+import { QrCode, Search, CheckCircle, XCircle, LogIn, LogOut, Camera, X, Keyboard, MapPin, Plus, Upload, Undo2 } from "lucide-react";
 import { CameraViewport, type CameraState } from "@/components/camera-viewport";
 
 type VisitStopInfo = {
@@ -103,6 +103,8 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
   const [stopDept, setStopDept] = useState("");
   const [stopBuilding, setStopBuilding] = useState("");
   const [autoBusy, setAutoBusy] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const [exitMode, setExitMode] = useState(false);
   const autoScanRef = useRef<string | null>(null);
 
   /**
@@ -143,6 +145,25 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
     }
   }, []);
 
+  /**
+   * Guard portal: scanning at the gate IS the exit. A checked-in visit is
+   * checked out immediately, closing any open stops.
+   */
+  const autoCheckOut = useCallback(async (visit: VisitResult): Promise<VisitResult> => {
+    if (visit.status !== "CHECKED_IN") return visit;
+    if (autoScanRef.current === visit.id) return visit;
+    autoScanRef.current = visit.id;
+
+    const res = await checkOutAction(visit.id, visit.qrCode ?? "");
+    if (!res.success) {
+      setFeedback(res.message);
+      return visit;
+    }
+    setFeedback("Checked out at exit.");
+    setCanUndo(true);
+    return { ...visit, status: "CHECKED_OUT", actualDeparture: new Date().toISOString() };
+  }, []);
+
   const lookupVisit = useCallback(
     async (qrCode: string) => {
       setCameraOn(false);
@@ -150,6 +171,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
       setResult(null);
       setFeedback("");
       autoScanRef.current = null;
+      setCanUndo(false);
       try {
         const res = await fetch(`/api/visits/lookup?qr=${encodeURIComponent(qrCode.trim())}`);
         if (!res.ok) {
@@ -168,12 +190,20 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
           } finally {
             setAutoBusy(false);
           }
+        } else if (portal === "guard" && exitMode) {
+          setAutoBusy(true);
+          try {
+            const updated = await autoCheckOut(data);
+            setResult(updated);
+          } finally {
+            setAutoBusy(false);
+          }
         }
       } catch {
         setError("Failed to look up QR code.");
       }
     },
-    [autoCheckIn, portal]
+    [autoCheckIn, autoCheckOut, exitMode, portal]
   );
 
   async function handleManualLookup(e: React.FormEvent) {
@@ -227,6 +257,24 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
       if (res.success) {
         setFeedback("Checked out successfully!");
         setResult({ ...result, status: "CHECKED_OUT", actualDeparture: new Date().toISOString() });
+      } else {
+        setFeedback(res.message);
+      }
+    });
+  }
+
+  async function handleUndoCheckOut() {
+    if (!result) return;
+    setFeedback("");
+    startTransition(async () => {
+      const res = await undoCheckOutAction(result.id);
+      if (res.success) {
+        const updated = await fetch(
+          `/api/visits/lookup?qr=${encodeURIComponent(result.qrCode ?? "")}`
+        ).then((r) => r.json());
+        setResult(updated);
+        setCanUndo(false);
+        setFeedback("Check-out undone. Visitor is checked in again.");
       } else {
         setFeedback(res.message);
       }
@@ -287,6 +335,44 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
           Scan a visitor&apos;s QR code with the camera, upload a screenshot, or enter it manually.
         </p>
       </div>
+
+      {portal === "guard" && (
+        <div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant={exitMode ? "secondary" : "primary"}
+              onClick={() => {
+                setExitMode(false);
+                setResult(null);
+                setFeedback("");
+                setError("");
+                setCanUndo(false);
+              }}
+            >
+              <LogIn className="h-4 w-4" />
+              Entry
+            </Button>
+            <Button
+              variant={exitMode ? "danger" : "secondary"}
+              onClick={() => {
+                setExitMode(true);
+                setResult(null);
+                setFeedback("");
+                setError("");
+                setCanUndo(false);
+              }}
+            >
+              <LogOut className="h-4 w-4" />
+              Exit
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-[var(--muted)]">
+            {exitMode
+              ? "Exit mode: scanning a checked-in visitor checks them out."
+              : "Entry mode: scanning never checks a visitor out."}
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <Button
@@ -500,7 +586,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
             {autoBusy && (
               <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--muted)]/30 border-t-[var(--muted)]" />
-                Checking in at your office…
+                {portal === "guard" ? "Recording exit…" : "Checking in at your office…"}
               </div>
             )}
 
@@ -583,10 +669,16 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
                     </Button>
                   </div>
                 </div>
-                <Button variant="danger" onClick={handleCheckOut} disabled={isPending} className="w-full">
-                  <LogOut className="h-4 w-4" />
-                  {isPending ? "Processing..." : "Check Out"}
-                </Button>
+                {portal === "guard" && !exitMode ? (
+                  <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
+                    Switch to Exit mode to check this visitor out.
+                  </p>
+                ) : (
+                  <Button variant="danger" onClick={handleCheckOut} disabled={isPending} className="w-full">
+                    <LogOut className="h-4 w-4" />
+                    {isPending ? "Processing..." : "Check Out"}
+                  </Button>
+                )}
               </>
             )}
 
@@ -596,10 +688,17 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
               </p>
             )}
 
+            {result.status === "CHECKED_OUT" && canUndo && portal === "guard" && (
+              <Button variant="secondary" onClick={handleUndoCheckOut} disabled={isPending} className="w-full">
+                <Undo2 className="h-4 w-4" />
+                {isPending ? "Undoing..." : "Undo check-out"}
+              </Button>
+            )}
+
             <Button
               variant="ghost"
               className="w-full"
-              onClick={() => { setResult(null); setFeedback(""); setError(""); setMode("camera"); setCameraOn(true); }}
+              onClick={() => { setResult(null); setFeedback(""); setError(""); setCanUndo(false); setMode("camera"); setCameraOn(true); }}
             >
               Scan Another
             </Button>
