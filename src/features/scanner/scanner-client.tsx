@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Card, CardHeader, Input, Button, Badge, Select, buttonClass } from "@/components/ui";
 import { checkInAction, checkOutAction, undoCheckOutAction, addVisitStopAction, checkInStopAction, checkOutStopAction } from "@/lib/actions/visitors";
 import { PH_TZ } from "@/lib/ph-time";
@@ -48,6 +48,8 @@ function formatDate(d?: Date | string | null) {
     timeZone: PH_TZ,
   });
 }
+
+const UNDO_WINDOW_MS = 10 * 60 * 1000;
 
 const STATUS_BADGE: Record<string, { tone: "brand" | "green" | "red" | "gray" }> = {
   PENDING: { tone: "brand" },
@@ -104,8 +106,19 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
   const [stopBuilding, setStopBuilding] = useState("");
   const [autoBusy, setAutoBusy] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
+  const [undoDeadline, setUndoDeadline] = useState<number | null>(null);
   const [exitMode, setExitMode] = useState(false);
   const autoScanRef = useRef<string | null>(null);
+  const scannedRef = useRef("");
+
+  useEffect(() => {
+    if (undoDeadline === null) return;
+    const timer = setTimeout(() => {
+      setCanUndo(false);
+      setUndoDeadline(null);
+    }, Math.max(0, undoDeadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [undoDeadline]);
 
   /**
    * Staff portal: scanning at the office IS the check-in. Flip a PENDING visit
@@ -154,13 +167,14 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
     if (autoScanRef.current === visit.id) return visit;
     autoScanRef.current = visit.id;
 
-    const res = await checkOutAction(visit.id, visit.qrCode ?? "");
+    const res = await checkOutAction(visit.id, scannedRef.current);
     if (!res.success) {
       setFeedback(res.message);
       return visit;
     }
     setFeedback("Checked out at exit.");
     setCanUndo(true);
+    setUndoDeadline(Date.now() + UNDO_WINDOW_MS);
     return { ...visit, status: "CHECKED_OUT", actualDeparture: new Date().toISOString() };
   }, []);
 
@@ -172,8 +186,11 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
       setFeedback("");
       autoScanRef.current = null;
       setCanUndo(false);
+      setUndoDeadline(null);
+      const value = qrCode.trim();
+      scannedRef.current = value;
       try {
-        const res = await fetch(`/api/visits/lookup?qr=${encodeURIComponent(qrCode.trim())}`);
+        const res = await fetch(`/api/visits/lookup?qr=${encodeURIComponent(value)}`);
         if (!res.ok) {
           setError("No visit found with this QR code.");
           return;
@@ -253,10 +270,12 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
     if (!result) return;
     setFeedback("");
     startTransition(async () => {
-      const res = await checkOutAction(result.id, result.qrCode ?? "");
+      const res = await checkOutAction(result.id, scannedRef.current);
       if (res.success) {
         setFeedback("Checked out successfully!");
         setResult({ ...result, status: "CHECKED_OUT", actualDeparture: new Date().toISOString() });
+        setCanUndo(true);
+        setUndoDeadline(Date.now() + UNDO_WINDOW_MS);
       } else {
         setFeedback(res.message);
       }
@@ -274,6 +293,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         ).then((r) => r.json());
         setResult(updated);
         setCanUndo(false);
+        setUndoDeadline(null);
         setFeedback("Check-out undone. Visitor is checked in again.");
       } else {
         setFeedback(res.message);
@@ -347,6 +367,9 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
                 setFeedback("");
                 setError("");
                 setCanUndo(false);
+                setUndoDeadline(null);
+                setMode("camera");
+                setCameraOn(true);
               }}
             >
               <LogIn className="h-4 w-4" />
@@ -360,6 +383,9 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
                 setFeedback("");
                 setError("");
                 setCanUndo(false);
+                setUndoDeadline(null);
+                setMode("camera");
+                setCameraOn(true);
               }}
             >
               <LogOut className="h-4 w-4" />
@@ -602,6 +628,10 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
                 <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
                   Gate check-in is required before this office can serve the visitor.
                 </p>
+              ) : portal === "guard" && exitMode ? (
+                <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
+                  This visitor is not checked in yet, so there is nothing to check out.
+                </p>
               ) : (
                 <Button onClick={handleCheckIn} disabled={isPending || autoBusy} className="w-full">
                   <LogIn className="h-4 w-4" />
@@ -698,7 +728,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
             <Button
               variant="ghost"
               className="w-full"
-              onClick={() => { setResult(null); setFeedback(""); setError(""); setCanUndo(false); setMode("camera"); setCameraOn(true); }}
+              onClick={() => { setResult(null); setFeedback(""); setError(""); setCanUndo(false); setUndoDeadline(null); setMode("camera"); setCameraOn(true); }}
             >
               Scan Another
             </Button>
