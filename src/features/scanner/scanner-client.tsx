@@ -13,6 +13,7 @@ type VisitStopInfo = {
   departmentId?: string;
   department?: { name: string } | null;
   building?: string | null;
+  queueNumber?: number | null;
   checkedInAt?: string | null;
   checkedOutAt?: string | null;
 };
@@ -110,6 +111,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
   const [exitMode, setExitMode] = useState(false);
   const autoScanRef = useRef<string | null>(null);
   const scannedRef = useRef("");
+  const [gateCheckedIn, setGateCheckedIn] = useState(false);
 
   useEffect(() => {
     if (undoDeadline === null) return;
@@ -159,6 +161,32 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
   }, []);
 
   /**
+   * Guard portal: scanning at the gate IS entry. A pending visit is checked
+   * in immediately and its office queue tickets are issued.
+   */
+  const autoGateCheckIn = useCallback(async (visit: VisitResult): Promise<VisitResult> => {
+    if (visit.status !== "PENDING") return visit;
+    if (autoScanRef.current === visit.id) return visit;
+    autoScanRef.current = visit.id;
+
+    const res = await checkInAction(visit.id);
+    if (!res.success) {
+      setError(res.message);
+      return visit;
+    }
+    setGateCheckedIn(true);
+    setFeedback("Checked in at gate.");
+    try {
+      const fresh = await fetch(
+        `/api/visits/lookup?qr=${encodeURIComponent(scannedRef.current)}`
+      ).then((r) => r.json());
+      return fresh as VisitResult;
+    } catch {
+      return { ...visit, status: "CHECKED_IN", actualArrival: new Date().toISOString() };
+    }
+  }, []);
+
+  /**
    * Guard portal: scanning at the gate IS the exit. A checked-in visit is
    * checked out immediately, closing any open stops.
    */
@@ -185,6 +213,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
       setResult(null);
       setFeedback("");
       autoScanRef.current = null;
+      setGateCheckedIn(false);
       setCanUndo(false);
       setUndoDeadline(null);
       const value = qrCode.trim();
@@ -207,10 +236,10 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
           } finally {
             setAutoBusy(false);
           }
-        } else if (portal === "guard" && exitMode) {
+        } else if (portal === "guard") {
           setAutoBusy(true);
           try {
-            const updated = await autoCheckOut(data);
+            const updated = exitMode ? await autoCheckOut(data) : await autoGateCheckIn(data);
             setResult(updated);
           } finally {
             setAutoBusy(false);
@@ -220,7 +249,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         setError("Failed to look up QR code.");
       }
     },
-    [autoCheckIn, autoCheckOut, exitMode, portal]
+    [autoCheckIn, autoCheckOut, autoGateCheckIn, exitMode, portal]
   );
 
   async function handleManualLookup(e: React.FormEvent) {
@@ -395,7 +424,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
           <p className="mt-2 text-xs text-[var(--muted)]">
             {exitMode
               ? "Exit mode: scanning a checked-in visitor checks them out."
-              : "Entry mode: scanning never checks a visitor out."}
+              : "Entry mode: scanning a pending visitor checks them in."}
           </p>
         </div>
       )}
@@ -584,6 +613,12 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
               )}
             </div>
 
+            {portal === "guard" && !exitMode && result.status === "CHECKED_IN" && !gateCheckedIn && (
+              <p className="rounded-lg border border-[var(--success)]/20 bg-[var(--success-soft)] p-3 text-sm font-medium text-[var(--success)]">
+                Already inside since {formatDate(result.actualArrival)}.
+              </p>
+            )}
+
             {(result.visitor?.photoUrl || result.visitor?.idPhotoUrl) && (
               <div className="grid grid-cols-2 gap-3">
                 {result.visitor?.photoUrl && (
@@ -612,7 +647,11 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
             {autoBusy && (
               <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--muted)]/30 border-t-[var(--muted)]" />
-                {portal === "guard" ? "Recording exit…" : "Checking in at your office…"}
+                {portal === "guard"
+                  ? exitMode
+                    ? "Recording exit…"
+                    : "Checking in at gate…"
+                  : "Checking in at your office…"}
               </div>
             )}
 
@@ -650,6 +689,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
                           <div className="flex items-center gap-2">
                             <MapPin className="h-3.5 w-3.5 text-[var(--muted)]" />
                             <span className="font-medium">{stop.department?.name || "Unknown"}</span>
+                            {stop.queueNumber != null && <Badge tone="brand">#{stop.queueNumber}</Badge>}
                             {stop.building && <span className="text-xs text-[var(--muted)]">({stop.building})</span>}
                             {stop.checkedInAt && (
                               <span className="text-xs text-[var(--muted)]">{formatDate(stop.checkedInAt)}</span>
