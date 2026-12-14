@@ -3,14 +3,7 @@
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[var(--paper)]">
-      <div
-        aria-hidden
-        className="relative h-40 w-full bg-cover bg-[position:50%_45%] sm:h-56"
-        style={{ backgroundImage: "url('/bg.jpg')" }}
-      />
-      <div aria-hidden className="h-0.5 w-full bg-[var(--accent)]" />
-
-      <main className="flex flex-1 items-center justify-center px-6 pb-16 pt-10">
+      <main className="flex flex-1 items-center justify-center px-6 py-16">
         <div className="w-full max-w-sm">
           <header className="text-center">
             <img
