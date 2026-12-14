@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Loader2, ScanLine, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui";
-import { filterOcrTextByConfidence, parseIdCardText, type OcrResult } from "@/lib/registration";
+import { filterOcrTextByConfidence, lowConfidenceFields, parseIdCardText, type OcrResult } from "@/lib/registration";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
@@ -120,8 +120,10 @@ export default function IdScan({
       });
       try {
         const enhanced = await enhanceImage(file);
+        let lastTsv: string | null = null;
         const read = async () => {
           const { data } = await worker.recognize(enhanced, { rotateAuto: true }, { text: true, tsv: true });
+          lastTsv = data.tsv;
           return mergeResults(
             parseIdCardText(data.text, data.tsv),
             parseIdCardText(filterOcrTextByConfidence(data.tsv), data.tsv)
@@ -133,6 +135,7 @@ export default function IdScan({
           await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
           extracted = mergeResults(extracted, await read());
         }
+        extracted.reviewFields = lowConfidenceFields(lastTsv, extracted);
 
         onExtract(extracted);
         setStatus("done");

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   filterOcrTextByConfidence,
   formatReference,
+  lowConfidenceFields,
   manilaDayBounds,
   maskIdNumber,
   officeSummary,
@@ -513,6 +514,33 @@ describe("departmentPhotoSrc", () => {
       "https://example.edu/building.jpg"
     );
     expect(departmentPhotoSrc(null)).toBeNull();
+  });
+});
+
+describe("lowConfidenceFields", () => {
+  const tsv = [
+    "5\t1\t0\t0\t1\t0\t0\t0\t0\t0\t95\tANDRADE",
+    "5\t1\t0\t0\t1\t10\t0\t0\t0\t0\t96\tMARIA",
+    "5\t1\t0\t0\t1\t20\t0\t0\t0\t0\t42\t1234",
+    "5\t1\t0\t0\t1\t30\t0\t0\t0\t0\t12\t9999",
+  ].join("\n");
+
+  it("flags fields built from low-confidence or unmatched words", () => {
+    const review = lowConfidenceFields(tsv, {
+      firstName: "Maria",
+      lastName: "Andrade",
+      idNumber: "1234",
+    });
+    expect(review).toEqual(["idNumber"]);
+  });
+
+  it("flags an id number whose corrected digit no longer matches the grid", () => {
+    const review = lowConfidenceFields(tsv, { idNumber: "1230" });
+    expect(review).toEqual(["idNumber"]);
+  });
+
+  it("returns nothing without a TSV grid", () => {
+    expect(lowConfidenceFields(null, { firstName: "Maria" })).toEqual([]);
   });
 });
 

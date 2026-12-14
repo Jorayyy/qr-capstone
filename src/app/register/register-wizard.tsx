@@ -24,7 +24,7 @@ import CampusMap from "@/components/campus-map";
 import IdScan from "./id-scan";
 import { registerPublicAction, type PublicRegistrationState } from "@/lib/actions/public-registration";
 import { todayIso } from "@/lib/registration";
-import type { OcrResult } from "@/lib/registration";
+import type { OcrResult, OcrReviewField } from "@/lib/registration";
 import { PRIVACY_NOTICE } from "@/lib/site-info";
 
 type Department = { id: string; name: string; building: string | null };
@@ -123,6 +123,7 @@ export default function RegisterWizard({ departments }: { departments: Departmen
   const [idPhotoPath, setIdPhotoPath] = useState<string | null>(null);
   const [facePreview, setFacePreview] = useState<string | null>(null);
   const [idPreview, setIdPreview] = useState<string | null>(null);
+  const [reviewFields, setReviewFields] = useState<OcrReviewField[]>([]);
   const [offices, setOffices] = useState<Record<string, OfficeChoice>>({});
   const [search, setSearch] = useState("");
   const [agree, setAgree] = useState(false);
@@ -144,6 +145,9 @@ export default function RegisterWizard({ departments }: { departments: Departmen
 
   function setField<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+    if (key === "firstName" || key === "middleName" || key === "lastName" || key === "idNumber") {
+      setReviewFields((current) => current.filter((field) => field !== key));
+    }
   }
 
   function applyOcr(fields: OcrResult) {
@@ -155,6 +159,7 @@ export default function RegisterWizard({ departments }: { departments: Departmen
       idType: fields.idType || current.idType,
       idNumber: fields.idNumber || current.idNumber,
     }));
+    setReviewFields(fields.reviewFields ?? []);
   }
 
   function toggleDepartment(department: Department) {
@@ -562,18 +567,32 @@ export default function RegisterWizard({ departments }: { departments: Departmen
 
           {step === 2 && (
             <div className="space-y-4">
+              {reviewFields.length > 0 && (
+                <p className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning-soft)] p-3 text-xs font-medium text-[var(--warning)]">
+                  Some details were read with low confidence. Please check the highlighted fields against your ID.
+                </p>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="label" htmlFor="firstName">First name *</label>
                   <Input id="firstName" value={form.firstName} onChange={(event) => setField("firstName", event.target.value)} autoComplete="given-name" />
+                  {reviewFields.includes("firstName") && (
+                    <p className="mt-1 text-xs text-[var(--warning)]">Low-confidence read — please check.</p>
+                  )}
                 </div>
                 <div>
                   <label className="label" htmlFor="middleName">Middle name</label>
                   <Input id="middleName" value={form.middleName} onChange={(event) => setField("middleName", event.target.value)} autoComplete="additional-name" />
+                  {reviewFields.includes("middleName") && (
+                    <p className="mt-1 text-xs text-[var(--warning)]">Low-confidence read — please check.</p>
+                  )}
                 </div>
                 <div>
                   <label className="label" htmlFor="lastName">Last name *</label>
                   <Input id="lastName" value={form.lastName} onChange={(event) => setField("lastName", event.target.value)} autoComplete="family-name" />
+                  {reviewFields.includes("lastName") && (
+                    <p className="mt-1 text-xs text-[var(--warning)]">Low-confidence read — please check.</p>
+                  )}
                 </div>
                 <div>
                   <label className="label" htmlFor="phone">Contact number *</label>
@@ -597,6 +616,9 @@ export default function RegisterWizard({ departments }: { departments: Departmen
                 <div>
                   <label className="label" htmlFor="idNumber">ID number</label>
                   <Input id="idNumber" value={form.idNumber} onChange={(event) => setField("idNumber", event.target.value)} />
+                  {reviewFields.includes("idNumber") && (
+                    <p className="mt-1 text-xs text-[var(--warning)]">Low-confidence read — please check.</p>
+                  )}
                 </div>
               </div>
 

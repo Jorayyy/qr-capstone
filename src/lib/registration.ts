@@ -87,12 +87,15 @@ export type OcrIdType =
   | "COMPANY_ID"
   | "OTHER";
 
+export type OcrReviewField = "firstName" | "middleName" | "lastName" | "idNumber";
+
 export type OcrResult = {
   firstName?: string;
   middleName?: string;
   lastName?: string;
   idType?: OcrIdType;
   idNumber?: string;
+  reviewFields?: OcrReviewField[];
 };
 
 const NAME_PARTICLES = new Set([
@@ -921,6 +924,45 @@ export function filterOcrTextByConfidence(tsv: string | null, minLineConfidence 
     .filter((line) => line.count > 0 && line.total / line.count >= minLineConfidence)
     .map((line) => line.words.join(" "))
     .join("\n");
+}
+
+function ocrToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Flags OCR-filled fields that contain words Tesseract read below the floor, so
+ * the form can ask the visitor to double-check them. Matching is token-based on
+ * the TSV grid; a corrected digit (O read as 0) will not match and stays flagged.
+ */
+export function lowConfidenceFields(tsv: string | null, result: OcrResult, floor = 70): OcrReviewField[] {
+  if (!tsv) return [];
+
+  const scores = new Map<string, number>();
+  for (const row of tsv.split(/\r?\n/)) {
+    const cols = row.split("\t");
+    if (cols[0] !== "5") continue;
+
+    const token = ocrToken(cols[11] ?? "");
+    const confidence = Number(cols[10]);
+    if (!token || !Number.isFinite(confidence)) continue;
+    scores.set(token, Math.max(scores.get(token) ?? 0, confidence));
+  }
+
+  const review: OcrReviewField[] = [];
+  const check = (field: OcrReviewField, value?: string) => {
+    if (!value) return;
+    const tokens = value.split(/\s+/).map(ocrToken).filter(Boolean);
+    if (tokens.length && Math.min(...tokens.map((token) => scores.get(token) ?? 0)) < floor) {
+      review.push(field);
+    }
+  };
+
+  check("firstName", result.firstName);
+  check("middleName", result.middleName);
+  check("lastName", result.lastName);
+  check("idNumber", result.idNumber);
+  return review;
 }
 
 /** Keeps the printed pass useful while hiding most of the ID number. */
