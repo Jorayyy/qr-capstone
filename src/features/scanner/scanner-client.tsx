@@ -5,7 +5,7 @@ import { Card, CardHeader, Input, Button, Badge, Select, buttonClass } from "@/c
 import { checkInAction, checkOutAction, undoCheckOutAction, addVisitStopAction, checkInStopAction, checkOutStopAction } from "@/lib/actions/visitors";
 import { PH_TZ } from "@/lib/ph-time";
 import type { Portal } from "@/lib/portal";
-import { QrCode, Search, CheckCircle, XCircle, LogIn, LogOut, Camera, X, Keyboard, MapPin, Plus, Upload, Undo2 } from "lucide-react";
+import { QrCode, Search, CheckCircle, XCircle, LogIn, LogOut, Camera, X, Keyboard, MapPin, Plus, Upload, Undo2, ChevronRight } from "lucide-react";
 import { CameraViewport, type CameraState } from "@/components/camera-viewport";
 
 type VisitStopInfo = {
@@ -380,6 +380,15 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
           ? "Check out"
           : "Check in";
 
+  const actionTile =
+    "group flex w-full items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]";
+
+  const methodOptions = [
+    { mode: "camera", icon: Camera, label: "Camera scan", description: "Use the camera to read the QR code." },
+    { mode: "upload", icon: Upload, label: "Upload QR image", description: "Pick a screenshot or photo of the QR code." },
+    { mode: "manual", icon: Keyboard, label: "Manual entry", description: "Type or paste the QR code text." },
+  ] as const;
+
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div>
@@ -417,15 +426,46 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
       {step === 1 && (
         <Card>
           <CardHeader title="Step 1 · Choose action" subtitle="Pick what you are doing, then scan the pass." />
-          <div className="grid grid-cols-2 gap-2 p-5">
-            <Button variant="primary" onClick={() => chooseAction(false)}>
-              <LogIn className="h-4 w-4" />
-              {portal === "staff" ? "Serve visitor" : "Entry"}
-            </Button>
-            <Button variant="danger" onClick={() => chooseAction(true)}>
-              <LogOut className="h-4 w-4" />
-              {portal === "staff" ? "Check out" : "Exit"}
-            </Button>
+          <div className="grid gap-3 p-5">
+            <button
+              type="button"
+              onClick={() => chooseAction(false)}
+              className={`${actionTile} hover:border-[var(--success)]/40 hover:bg-[var(--success-soft)]/50 focus-visible:ring-[var(--success)]/30`}
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--success-soft)] text-[var(--success)]">
+                <LogIn className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">
+                  {portal === "staff" ? "Serve visitor" : portal === "guard" ? "Entry" : "Check in"}
+                </span>
+                <span className="mt-0.5 block text-xs text-[var(--muted)]">
+                  {portal === "guard"
+                    ? "Check a visitor in at the gate."
+                    : portal === "staff"
+                      ? "Check a visitor in at this office."
+                      : "Check a visitor in."}
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => chooseAction(true)}
+              className={`${actionTile} hover:border-[var(--danger)]/40 hover:bg-[var(--danger-soft)]/50 focus-visible:ring-[var(--danger)]/30`}
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--danger-soft)] text-[var(--danger)]">
+                <LogOut className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{portal === "guard" ? "Exit" : "Check out"}</span>
+                <span className="mt-0.5 block text-xs text-[var(--muted)]">
+                  {portal === "guard" ? "Check a visitor out at the gate." : "Check a visitor out."}
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" />
+            </button>
           </div>
         </Card>
       )}
@@ -433,19 +473,24 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
       {step === 2 && (
         <Card>
           <CardHeader title="Step 2 · Choose method" subtitle={actionLabel} />
-          <div className="grid gap-2 p-5">
-            <Button variant={mode === "camera" ? "primary" : "secondary"} onClick={() => chooseMethod("camera")}>
-              <Camera className="h-4 w-4" />
-              Camera scan
-            </Button>
-            <Button variant={mode === "upload" ? "primary" : "secondary"} onClick={() => chooseMethod("upload")}>
-              <Upload className="h-4 w-4" />
-              Upload QR image
-            </Button>
-            <Button variant={mode === "manual" ? "primary" : "secondary"} onClick={() => chooseMethod("manual")}>
-              <Keyboard className="h-4 w-4" />
-              Manual entry
-            </Button>
+          <div className="grid gap-3 p-5">
+            {methodOptions.map(({ mode: next, icon: Icon, label, description }) => (
+              <button
+                key={next}
+                type="button"
+                onClick={() => chooseMethod(next)}
+                className={`${actionTile} hover:border-[var(--brand)]/40 hover:bg-[var(--brand-soft)]/50 focus-visible:ring-[var(--brand)]/30`}
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="mt-0.5 block text-xs text-[var(--muted)]">{description}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" />
+              </button>
+            ))}
           </div>
           <div className="px-5 pb-5">
             <Button variant="ghost" onClick={() => setStep(1)} className="w-full">
