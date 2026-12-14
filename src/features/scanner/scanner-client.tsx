@@ -109,6 +109,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
   const [canUndo, setCanUndo] = useState(false);
   const [undoDeadline, setUndoDeadline] = useState<number | null>(null);
   const [exitMode, setExitMode] = useState(false);
+  const [step, setStep] = useState(1);
   const autoScanRef = useRef<string | null>(null);
   const scannedRef = useRef("");
   const [gateCheckedIn, setGateCheckedIn] = useState(false);
@@ -160,52 +161,6 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
     }
   }, []);
 
-  /**
-   * Guard portal: scanning at the gate IS entry. A pending visit is checked
-   * in immediately and its office queue tickets are issued.
-   */
-  const autoGateCheckIn = useCallback(async (visit: VisitResult): Promise<VisitResult> => {
-    if (visit.status !== "PENDING") return visit;
-    if (autoScanRef.current === visit.id) return visit;
-    autoScanRef.current = visit.id;
-
-    const res = await checkInAction(visit.id);
-    if (!res.success) {
-      setError(res.message);
-      return visit;
-    }
-    setGateCheckedIn(true);
-    setFeedback("Checked in at gate.");
-    try {
-      const fresh = await fetch(
-        `/api/visits/lookup?qr=${encodeURIComponent(scannedRef.current)}`
-      ).then((r) => r.json());
-      return fresh as VisitResult;
-    } catch {
-      return { ...visit, status: "CHECKED_IN", actualArrival: new Date().toISOString() };
-    }
-  }, []);
-
-  /**
-   * Guard portal: scanning at the gate IS the exit. A checked-in visit is
-   * checked out immediately, closing any open stops.
-   */
-  const autoCheckOut = useCallback(async (visit: VisitResult): Promise<VisitResult> => {
-    if (visit.status !== "CHECKED_IN") return visit;
-    if (autoScanRef.current === visit.id) return visit;
-    autoScanRef.current = visit.id;
-
-    const res = await checkOutAction(visit.id, scannedRef.current);
-    if (!res.success) {
-      setFeedback(res.message);
-      return visit;
-    }
-    setFeedback("Checked out at exit.");
-    setCanUndo(true);
-    setUndoDeadline(Date.now() + UNDO_WINDOW_MS);
-    return { ...visit, status: "CHECKED_OUT", actualDeparture: new Date().toISOString() };
-  }, []);
-
   const lookupVisit = useCallback(
     async (qrCode: string) => {
       setCameraOn(false);
@@ -227,29 +182,12 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         const data = (await res.json()) as VisitResult;
         setResult(data);
         fetch("/api/departments").then((r) => r.json()).then(setDepartments);
-
-        if (portal === "staff") {
-          setAutoBusy(true);
-          try {
-            const updated = await autoCheckIn(data);
-            setResult(updated);
-          } finally {
-            setAutoBusy(false);
-          }
-        } else if (portal === "guard") {
-          setAutoBusy(true);
-          try {
-            const updated = exitMode ? await autoCheckOut(data) : await autoGateCheckIn(data);
-            setResult(updated);
-          } finally {
-            setAutoBusy(false);
-          }
-        }
+        setStep(4);
       } catch {
         setError("Failed to look up QR code.");
       }
     },
-    [autoCheckIn, autoCheckOut, autoGateCheckIn, exitMode, portal]
+    []
   );
 
   async function handleManualLookup(e: React.FormEvent) {
@@ -288,11 +226,24 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
       const res = await checkInAction(result.id);
       if (res.success) {
         setFeedback("Checked in successfully!");
+        setGateCheckedIn(true);
         setResult({ ...result, status: "CHECKED_IN", actualArrival: new Date().toISOString() });
       } else {
         setFeedback(res.message);
       }
     });
+  }
+
+  async function handleServe() {
+    if (!result) return;
+    setFeedback("");
+    setAutoBusy(true);
+    try {
+      const updated = await autoCheckIn(result);
+      setResult(updated);
+    } finally {
+      setAutoBusy(false);
+    }
   }
 
   async function handleCheckOut() {
@@ -309,6 +260,46 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         setFeedback(res.message);
       }
     });
+  }
+
+  function resetScan() {
+    setResult(null);
+    setFeedback("");
+    setError("");
+    setCanUndo(false);
+    setUndoDeadline(null);
+    setGateCheckedIn(false);
+    autoScanRef.current = null;
+    scannedRef.current = "";
+  }
+
+  function chooseAction(exit: boolean) {
+    resetScan();
+    setExitMode(exit);
+    setStep(2);
+    setMode("camera");
+    setCameraOn(false);
+  }
+
+  function chooseMethod(next: "camera" | "upload" | "manual") {
+    resetScan();
+    setMode(next);
+    setStep(3);
+    setCameraOn(next === "camera");
+  }
+
+  function stepBack() {
+    resetScan();
+    setCameraOn(false);
+    setStep(step === 4 ? 3 : step === 3 ? 2 : 1);
+  }
+
+  function startOver() {
+    resetScan();
+    setExitMode(false);
+    setMode("camera");
+    setCameraOn(false);
+    setStep(1);
   }
 
   async function handleUndoCheckOut() {
@@ -376,102 +367,98 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
     });
   }
 
+  const actionLabel =
+    portal === "staff"
+      ? exitMode
+        ? "Check out visitor"
+        : "Serve visitor"
+      : portal === "guard"
+        ? exitMode
+          ? "Check out at gate"
+          : "Check in at gate"
+        : exitMode
+          ? "Check out"
+          : "Check in";
+
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">QR Code Scanner</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Scan a visitor&apos;s QR code with the camera, upload a screenshot, or enter it manually.
+          Scan a visitor&apos;s QR code step by step.
         </p>
       </div>
 
-      {portal === "guard" && (
-        <div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant={exitMode ? "secondary" : "primary"}
-              onClick={() => {
-                setExitMode(false);
-                setResult(null);
-                setFeedback("");
-                setError("");
-                setCanUndo(false);
-                setUndoDeadline(null);
-                setMode("camera");
-                setCameraOn(true);
-              }}
-            >
+      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        {["Action", "Method", "Scan", "Confirm"].map((label, i) => {
+          const n = i + 1;
+          const done = step > n;
+          const active = step === n;
+          return (
+            <li key={label} className="flex items-center gap-2">
+              <span
+                className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold ${
+                  active
+                    ? "bg-[var(--brand)] text-white"
+                    : done
+                      ? "bg-[var(--success-soft)] text-[var(--success)]"
+                      : "bg-[var(--surface-muted)] text-[var(--muted)]"
+                }`}
+              >
+                {done ? "✓" : n}
+              </span>
+              <span className={active ? "font-semibold" : "text-[var(--muted)]"}>{label}</span>
+              {n < 4 && <span className="text-[var(--muted)]">›</span>}
+            </li>
+          );
+        })}
+      </ol>
+
+      {step === 1 && (
+        <Card>
+          <CardHeader title="Step 1 · Choose action" subtitle="Pick what you are doing, then scan the pass." />
+          <div className="grid grid-cols-2 gap-2 p-5">
+            <Button variant="primary" onClick={() => chooseAction(false)}>
               <LogIn className="h-4 w-4" />
-              Entry
+              {portal === "staff" ? "Serve visitor" : "Entry"}
             </Button>
-            <Button
-              variant={exitMode ? "danger" : "secondary"}
-              onClick={() => {
-                setExitMode(true);
-                setResult(null);
-                setFeedback("");
-                setError("");
-                setCanUndo(false);
-                setUndoDeadline(null);
-                setMode("camera");
-                setCameraOn(true);
-              }}
-            >
+            <Button variant="danger" onClick={() => chooseAction(true)}>
               <LogOut className="h-4 w-4" />
-              Exit
+              {portal === "staff" ? "Check out" : "Exit"}
             </Button>
           </div>
-          <p className="mt-2 text-xs text-[var(--muted)]">
-            {exitMode
-              ? "Exit mode: scanning a checked-in visitor checks them out."
-              : "Entry mode: scanning a pending visitor checks them in."}
-          </p>
-        </div>
+        </Card>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant={mode === "camera" ? "primary" : "secondary"}
-          onClick={() => {
-            setMode("camera");
-            setError("");
-            setResult(null);
-            setFeedback("");
-            setCameraOn(true);
-          }}
-        >
-          <Camera className="h-4 w-4" />
-          Camera Scan
-        </Button>
-        <Button
-          variant={mode === "upload" ? "primary" : "secondary"}
-          onClick={() => {
-            setMode("upload");
-            setCameraOn(false);
-            setError("");
-            setResult(null);
-            setFeedback("");
-          }}
-        >
-          <Upload className="h-4 w-4" />
-          Upload QR
-        </Button>
-        <Button
-          variant={mode === "manual" ? "primary" : "secondary"}
-          onClick={() => {
-            setMode("manual");
-            setCameraOn(false);
-          }}
-        >
-          <Keyboard className="h-4 w-4" />
-          Manual Entry
-        </Button>
-      </div>
+      {step === 2 && (
+        <Card>
+          <CardHeader title="Step 2 · Choose method" subtitle={actionLabel} />
+          <div className="grid gap-2 p-5">
+            <Button variant={mode === "camera" ? "primary" : "secondary"} onClick={() => chooseMethod("camera")}>
+              <Camera className="h-4 w-4" />
+              Camera scan
+            </Button>
+            <Button variant={mode === "upload" ? "primary" : "secondary"} onClick={() => chooseMethod("upload")}>
+              <Upload className="h-4 w-4" />
+              Upload QR image
+            </Button>
+            <Button variant={mode === "manual" ? "primary" : "secondary"} onClick={() => chooseMethod("manual")}>
+              <Keyboard className="h-4 w-4" />
+              Manual entry
+            </Button>
+          </div>
+          <div className="px-5 pb-5">
+            <Button variant="ghost" onClick={() => setStep(1)} className="w-full">
+              Back
+            </Button>
+          </div>
+        </Card>
+      )}
 
-      {mode === "camera" && !result && (
+      {step === 3 && mode === "camera" && (
         <Card>
           <CardHeader
-            title="Camera Scanner"
+            title="Step 3 · Camera scan"
             subtitle={
               cameraState === "ready"
                 ? "Point camera at a QR code"
@@ -506,9 +493,9 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         </Card>
       )}
 
-      {mode === "upload" && !result && (
+      {step === 3 && mode === "upload" && (
         <Card>
-          <CardHeader title="Upload QR" subtitle="Pick a screenshot or photo of the visitor's QR code" />
+          <CardHeader title="Step 3 · Upload QR" subtitle="Pick a screenshot or photo of the visitor's QR code" />
           <div className="space-y-3 p-5">
             <label
               className={buttonClass(
@@ -533,9 +520,9 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         </Card>
       )}
 
-      {mode === "manual" && (
+      {step === 3 && mode === "manual" && (
         <Card>
-          <CardHeader title="Manual Entry" subtitle="Type or paste the QR code string" />
+          <CardHeader title="Step 3 · Manual entry" subtitle="Type or paste the QR code string" />
           <form onSubmit={handleManualLookup} className="space-y-4 p-5">
             <div className="relative">
               <QrCode className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
@@ -555,6 +542,12 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         </Card>
       )}
 
+      {step === 3 && (
+        <Button variant="ghost" onClick={stepBack} className="w-full">
+          Back
+        </Button>
+      )}
+
       {error && (
         <div className="flex items-center gap-2 rounded-lg border border-[var(--danger)]/20 bg-[var(--danger-soft)] p-3 text-sm text-[var(--danger)]">
           <XCircle className="h-4 w-4 shrink-0" />
@@ -562,9 +555,9 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
         </div>
       )}
 
-      {result && (
+      {step === 4 && result && (
         <Card>
-          <CardHeader title="Visit Details" />
+          <CardHeader title="Step 4 · Review & confirm" subtitle={actionLabel} />
           <div className="space-y-4 p-5">
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
@@ -613,7 +606,7 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
               )}
             </div>
 
-            {portal === "guard" && !exitMode && result.status === "CHECKED_IN" && !gateCheckedIn && (
+            {portal !== "staff" && !exitMode && result.status === "CHECKED_IN" && !gateCheckedIn && (
               <p className="rounded-lg border border-[var(--success)]/20 bg-[var(--success-soft)] p-3 text-sm font-medium text-[var(--success)]">
                 Already inside since {formatDate(result.actualArrival)}.
               </p>
@@ -647,11 +640,11 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
             {autoBusy && (
               <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--muted)]/30 border-t-[var(--muted)]" />
-                {portal === "guard"
-                  ? exitMode
-                    ? "Recording exit…"
-                    : "Checking in at gate…"
-                  : "Checking in at your office…"}
+                {exitMode
+                  ? "Recording exit…"
+                  : portal === "staff"
+                    ? "Serving at your office…"
+                    : "Checking in at gate…"}
               </div>
             )}
 
@@ -663,18 +656,18 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
             )}
 
             {result.status === "PENDING" &&
-              (portal === "staff" ? (
-                <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
-                  Gate check-in is required before this office can serve the visitor.
-                </p>
-              ) : portal === "guard" && exitMode ? (
+              (exitMode ? (
                 <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
                   This visitor is not checked in yet, so there is nothing to check out.
+                </p>
+              ) : portal === "staff" ? (
+                <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
+                  Gate check-in is required before this office can serve the visitor.
                 </p>
               ) : (
                 <Button onClick={handleCheckIn} disabled={isPending || autoBusy} className="w-full">
                   <LogIn className="h-4 w-4" />
-                  {isPending ? "Processing..." : "Check In at Gate"}
+                  {isPending ? "Processing..." : "Confirm check-in at gate"}
                 </Button>
               ))}
 
@@ -739,15 +732,20 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
                     </Button>
                   </div>
                 </div>
-                {portal === "guard" && !exitMode ? (
-                  <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
-                    Switch to Exit mode to check this visitor out.
-                  </p>
-                ) : (
+                {exitMode ? (
                   <Button variant="danger" onClick={handleCheckOut} disabled={isPending} className="w-full">
                     <LogOut className="h-4 w-4" />
-                    {isPending ? "Processing..." : "Check Out"}
+                    {isPending ? "Processing..." : "Confirm check-out"}
                   </Button>
+                ) : portal === "staff" ? (
+                  <Button onClick={handleServe} disabled={isPending || autoBusy} className="w-full">
+                    <CheckCircle className="h-4 w-4" />
+                    {autoBusy ? "Serving…" : "Confirm serve at this office"}
+                  </Button>
+                ) : (
+                  <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm text-[var(--muted)]">
+                    Use Exit to check this visitor out.
+                  </p>
                 )}
               </>
             )}
@@ -765,13 +763,14 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
               </Button>
             )}
 
-            <Button
-              variant="ghost"
-              className="w-full"
-              onClick={() => { setResult(null); setFeedback(""); setError(""); setCanUndo(false); setUndoDeadline(null); setMode("camera"); setCameraOn(true); }}
-            >
-              Scan Another
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={stepBack} className="flex-1">
+                Rescan
+              </Button>
+              <Button variant="ghost" onClick={startOver} className="flex-1">
+                Start over
+              </Button>
+            </div>
           </div>
         </Card>
       )}
