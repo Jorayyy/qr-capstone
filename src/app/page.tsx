@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { portalHome } from "@/lib/portal";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, Badge } from "@/components/ui";
 import { PublicShell, ACCENT_BUTTON } from "@/components/public-shell";
 import CampusMap from "@/components/campus-map";
 import { departmentPhotoSrc } from "@/lib/photos";
@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   Landmark,
   LogIn,
+  DoorClosed,
   MapPin,
   QrCode,
   ShieldCheck,
@@ -48,12 +49,24 @@ export default async function Home() {
   const user = await getSession();
   if (user) redirect(portalHome(user.role));
 
-  const departments = await db.department.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-    take: 6,
-    select: { id: true, name: true, building: true, photoPath: true },
-  });
+  const [departments, closedDepartments] = await Promise.all([
+    db.department.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      take: 6,
+      select: { id: true, name: true, building: true, photoPath: true, officeOpen: true },
+    }),
+    db.department.findMany({
+      where: { isActive: true, officeOpen: false },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, statusUpdatedAt: true },
+    }),
+  ]);
+
+  const closedUpdatedAt = closedDepartments
+    .map((d) => d.statusUpdatedAt)
+    .filter((d): d is Date => d != null)
+    .sort((a, b) => b.getTime() - a.getTime())[0];
 
   return (
     <PublicShell>
@@ -152,6 +165,42 @@ export default async function Home() {
         </div>
       </section>
 
+      {closedDepartments.length > 0 ? (
+        <section
+          aria-label="Closed offices"
+          className="border-b border-[var(--warning)]/20 bg-[var(--warning-soft)]"
+        >
+          <div className="mx-auto flex w-full max-w-7xl gap-3 px-4 py-4 sm:px-6">
+            <DoorClosed
+              aria-hidden
+              className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warning)]"
+            />
+            <div className="min-w-0 text-sm text-[var(--warning)]">
+              <p className="font-semibold">
+                {closedDepartments.length === 1
+                  ? "1 office is currently closed:"
+                  : `${closedDepartments.length} offices are currently closed:`}
+              </p>
+              <p className="mt-1 font-medium text-[var(--foreground)]">
+                {closedDepartments.map((d) => d.name).join(" · ")}
+              </p>
+              <p className="mt-1 text-xs">
+                Please check with the Front Desk before visiting.
+                {closedUpdatedAt
+                  ? ` Status updated ${closedUpdatedAt.toLocaleString("en-PH", {
+                      timeZone: "Asia/Manila",
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}.`
+                  : ""}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <div className={BAND}>
         <section id="departments" className={SECTION}>
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -206,6 +255,11 @@ export default async function Home() {
                           <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-[var(--muted)]">
                             {d.building}
                           </p>
+                        ) : null}
+                        {!d.officeOpen ? (
+                          <span className="mt-2 inline-block">
+                            <Badge tone="red">Office closed</Badge>
+                          </span>
                         ) : null}
                       </div>
                     </div>
