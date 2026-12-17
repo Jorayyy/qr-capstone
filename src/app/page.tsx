@@ -256,11 +256,11 @@ export default async function Home() {
                             {d.building}
                           </p>
                         ) : null}
-                        {!d.officeOpen ? (
-                          <span className="mt-2 inline-block">
-                            <Badge tone="red">Office closed</Badge>
-                          </span>
-                        ) : null}
+                        <span className="mt-2 inline-block">
+                          <Badge tone={d.officeOpen ? "green" : "red"}>
+                            {d.officeOpen ? "Office open" : "Office closed"}
+                          </Badge>
+                        </span>
                       </div>
                     </div>
                     <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand)]">
