@@ -95,7 +95,7 @@ export function AppShell({ children, userName, userRole, portal }: Props) {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 print:overflow-visible print:p-0 sm:p-6 lg:p-8">{children}</main>
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 print:overflow-visible print:p-0 sm:p-6 lg:px-8 lg:py-7">{children}</main>
     </div>
   );
 }

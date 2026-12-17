@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { can, type Permission } from "@/lib/rbac";
+import { PH_TZ } from "@/lib/ph-time";
 import {
   adminResetMfaAction,
   adminResetPasswordAction,
@@ -15,8 +17,15 @@ import {
   unlockUserAction,
 } from "@/lib/actions/admin";
 import { USER_ROLES } from "@/lib/validation";
-import { Badge, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
-import { CreateUserForm, DepartmentSelect, RoleSelect, RowAction } from "./security-client";
+import { Avatar, Badge, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import {
+  AuditTable,
+  CreateUserForm,
+  RowAction,
+  UsersTable,
+  type AuditEntry,
+  type UserRow,
+} from "./security-client";
 
 const TABS = [
   { key: "users", label: "Users", permission: "users:manage" as Permission },
@@ -31,7 +40,54 @@ function shortId(id: string): string {
 }
 
 function formatDateTime(date: Date): string {
-  return date.toISOString().replace("T", " ").slice(0, 16);
+  return date.toLocaleString("en-PH", {
+    timeZone: PH_TZ,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function humanizeAction(action: string): string {
+  const words = action.toLowerCase().split("_").filter(Boolean);
+  if (words.length === 0) return action;
+  return words.map((word, index) => (index === 0 ? word[0].toUpperCase() + word.slice(1) : word)).join(" ");
+}
+
+function formatMeta(meta: unknown): string | null {
+  if (meta == null) return null;
+  try {
+    return JSON.stringify(meta, null, 2);
+  } catch {
+    return String(meta);
+  }
+}
+
+function deviceLabel(userAgent: string | null): string {
+  if (!userAgent) return "Unknown device";
+  const browser = /Edg\//.test(userAgent)
+    ? "Edge"
+    : /Chrome\//.test(userAgent)
+      ? "Chrome"
+      : /Firefox\//.test(userAgent)
+        ? "Firefox"
+        : /Safari\//.test(userAgent)
+          ? "Safari"
+          : "Browser";
+  const os = /Windows/.test(userAgent)
+    ? "Windows"
+    : /Android/.test(userAgent)
+      ? "Android"
+      : /iPhone|iPad|iPod/.test(userAgent)
+        ? "iOS"
+        : /Mac OS X|Macintosh/.test(userAgent)
+          ? "macOS"
+          : /Linux/.test(userAgent)
+            ? "Linux"
+            : "Unknown OS";
+  return `${browser} on ${os}`;
 }
 
 export default async function SecurityPage({
@@ -46,28 +102,58 @@ export default async function SecurityPage({
   if (allowed.length === 0) redirect("/admin/dashboard");
 
   const tab = allowed.some((t) => t.key === rawTab) ? rawTab! : allowed[0].key;
+  const now = new Date();
+
+  const [usersCount, sessionsCount, auditCount] = await Promise.all([
+    allowed.some((t) => t.key === "users") ? db.user.count() : Promise.resolve(null),
+    allowed.some((t) => t.key === "sessions")
+      ? db.session.count({
+          where: { revokedAt: null, absoluteExpiresAt: { gt: now } },
+        })
+      : Promise.resolve(null),
+    allowed.some((t) => t.key === "audit") ? db.auditLog.count() : Promise.resolve(null),
+  ]);
+
+  const counts: Record<string, number | null> = {
+    users: usersCount,
+    sessions: sessionsCount,
+    audit: auditCount,
+  };
 
   return (
     <div>
-      <PageHeader
-        title="Security"
-        subtitle="Users, sessions and audit trail"
-      />
+      <PageHeader title="Security" subtitle="Users, sessions and audit trail" />
 
-      <div className="mb-5 flex gap-1 border-b border-[var(--border)]">
-        {allowed.map((t) => (
-          <Link
-            key={t.key}
-            href={`/admin/security?tab=${t.key}`}
-            className={
-              t.key === tab
-                ? "border-b-2 border-[var(--brand)] px-4 py-2 text-sm font-semibold text-[var(--brand)]"
-                : "px-4 py-2 text-sm font-medium text-[var(--muted)] transition-colors hover:text-[var(--foreground)]"
-            }
-          >
-            {t.label}
-          </Link>
-        ))}
+      <div className="mb-5 flex w-full gap-1 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1 sm:w-fit">
+        {allowed.map((t) => {
+          const active = t.key === tab;
+          const count = counts[t.key];
+          return (
+            <Link
+              key={t.key}
+              href={`/admin/security?tab=${t.key}`}
+              aria-current={active ? "page" : undefined}
+              className={
+                active
+                  ? "inline-flex shrink-0 items-center gap-2 rounded-md bg-[var(--surface)] px-3.5 py-2 text-sm font-semibold text-[var(--brand)] shadow-xs ring-1 ring-black/5"
+                  : "inline-flex shrink-0 items-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium text-[var(--muted)] transition-colors hover:bg-[var(--surface)]/60 hover:text-[var(--foreground)]"
+              }
+            >
+              {t.label}
+              {count != null && (
+                <span
+                  className={
+                    active
+                      ? "rounded bg-[var(--brand-soft)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--brand)]"
+                      : "rounded bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--muted)] ring-1 ring-black/5"
+                  }
+                >
+                  {count.toLocaleString("en-PH")}
+                </span>
+              )}
+            </Link>
+          );
+        })}
       </div>
 
       {tab === "users" && <UsersSection actorId={session.userId} />}
@@ -91,7 +177,6 @@ async function UsersSection({ actorId }: { actorId: string }) {
         lockedUntil: true,
         mfaEnabled: true,
         mustChangePassword: true,
-        createdAt: true,
         departmentId: true,
       },
     }),
@@ -102,6 +187,18 @@ async function UsersSection({ actorId }: { actorId: string }) {
   ]);
 
   const now = new Date();
+  const rows: UserRow[] = users.map((u) => ({
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    role: u.role,
+    isActive: u.isActive,
+    failedLogins: u.failedLogins,
+    locked: Boolean(u.lockedUntil && u.lockedUntil > now),
+    mfaEnabled: u.mfaEnabled,
+    mustChangePassword: u.mustChangePassword,
+    departmentId: u.departmentId,
+  }));
 
   return (
     <div className="space-y-5">
@@ -113,117 +210,21 @@ async function UsersSection({ actorId }: { actorId: string }) {
 
       <Card>
         <CardHeader title="Accounts" subtitle={`${users.length} total`} />
-        <div className="overflow-x-auto">
-          <table className="data-table min-w-[920px]">
-            <thead>
-              <tr>
-                <th className="px-5 py-3">User</th>
-                <th className="px-5 py-3">Role</th>
-                <th className="px-5 py-3">Office</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">MFA</th>
-                <th className="px-5 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => {
-                const isSelf = u.id === actorId;
-                const locked = Boolean(u.lockedUntil && u.lockedUntil > now);
-                return (
-                  <tr key={u.id}>
-                    <td className="px-5 py-3">
-                      <p className="font-medium">{u.name}{isSelf ? " (you)" : ""}</p>
-                      <p className="text-xs text-[var(--muted)]">{u.email}</p>
-                    </td>
-                    <td className="px-5 py-3">
-                      <RoleSelect
-                        action={setUserRoleAction}
-                        userId={u.id}
-                        currentRole={u.role}
-                        roles={USER_ROLES}
-                        disabled={isSelf}
-                      />
-                    </td>
-                    <td className="px-5 py-3">
-                      <DepartmentSelect
-                        action={setUserDepartmentAction}
-                        userId={u.id}
-                        currentDepartmentId={u.departmentId}
-                        departments={departments}
-                      />
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        <Badge tone={u.isActive ? "green" : "red"}>
-                          {u.isActive ? "Active" : "Disabled"}
-                        </Badge>
-                        {locked && <Badge tone="amber">Locked</Badge>}
-                        {u.failedLogins > 0 && !locked && (
-                          <Badge tone="amber">{u.failedLogins} fails</Badge>
-                        )}
-                        {u.mustChangePassword && <Badge tone="brand">Pwd reset</Badge>}
-                      </div>
-                    </td>
-                    <td className="px-5 py-3">
-                      <Badge tone={u.mfaEnabled ? "green" : "gray"}>
-                        {u.mfaEnabled ? "On" : "Off"}
-                      </Badge>
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        {locked && (
-                          <RowAction action={unlockUserAction} fields={{ userId: u.id }}>
-                            Unlock
-                          </RowAction>
-                        )}
-                        <RowAction
-                          action={adminResetPasswordAction}
-                          fields={{ userId: u.id }}
-                          confirmText={`Reset password for ${u.email}?`}
-                        >
-                          Reset pwd
-                        </RowAction>
-                        {u.mfaEnabled && (
-                          <RowAction
-                            action={adminResetMfaAction}
-                            fields={{ userId: u.id }}
-                            variant="danger"
-                            confirmText={`Reset MFA for ${u.email}?`}
-                          >
-                            Reset MFA
-                          </RowAction>
-                        )}
-                        {!isSelf && (
-                          <>
-                            <RowAction
-                              action={revokeUserSessionsAction}
-                              fields={{ userId: u.id }}
-                              confirmText={`Sign out ${u.email} everywhere?`}
-                            >
-                              Sign out
-                            </RowAction>
-                            <RowAction
-                              action={setUserActiveAction}
-                              fields={{ userId: u.id, active: u.isActive ? "false" : "true" }}
-                              variant="danger"
-                              confirmText={
-                                u.isActive
-                                  ? `Deactivate ${u.email}?`
-                                  : `Activate ${u.email}?`
-                              }
-                            >
-                              {u.isActive ? "Deactivate" : "Activate"}
-                            </RowAction>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <UsersTable
+          users={rows}
+          departments={departments}
+          actorId={actorId}
+          roles={USER_ROLES}
+          actions={{
+            setUserRoleAction,
+            setUserDepartmentAction,
+            adminResetPasswordAction,
+            adminResetMfaAction,
+            revokeUserSessionsAction,
+            setUserActiveAction,
+            unlockUserAction,
+          }}
+        />
       </Card>
     </div>
   );
@@ -257,33 +258,44 @@ async function SessionsSection({ actorId }: { actorId: string }) {
         <EmptyState title="No active sessions" />
       ) : (
         <div className="overflow-x-auto">
-          <table className="data-table min-w-[680px]">
+          <table className="data-table min-w-[760px]">
             <thead>
               <tr>
-                <th className="px-5 py-3">User</th>
-                <th className="px-5 py-3">IP</th>
-                <th className="px-5 py-3">Device</th>
-                <th className="px-5 py-3">Last seen</th>
-                <th className="px-5 py-3">State</th>
-                <th className="px-5 py-3 text-right">Actions</th>
+                <th>User</th>
+                <th>Device</th>
+                <th>IP</th>
+                <th>Last seen</th>
+                <th>State</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {sessions.map((s) => (
                 <tr key={s.id}>
-                  <td className="px-5 py-3">
-                    <p className="font-medium">{s.user.name}</p>
-                    <p className="text-xs text-[var(--muted)]">{s.user.email}</p>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={s.user.name} />
+                      <div className="min-w-0">
+                        <p className="font-medium">{s.user.name}</p>
+                        <p className="text-xs text-[var(--muted)]">{s.user.email}</p>
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs">{s.ip ?? "—"}</td>
-                  <td className="max-w-[240px] truncate px-5 py-3 text-xs text-[var(--muted)]">
-                    {s.userAgent ?? "—"}
+                  <td>
+                    <p className="text-sm" title={s.userAgent ?? undefined}>
+                      {deviceLabel(s.userAgent)}
+                    </p>
                   </td>
-                  <td className="px-5 py-3 text-xs">{formatDateTime(s.lastSeenAt)}</td>
-                  <td className="px-5 py-3">
-                    {s.mfaPending ? <Badge tone="amber">MFA pending</Badge> : <Badge tone="green">Active</Badge>}
+                  <td className="font-mono text-xs">{s.ip ?? "—"}</td>
+                  <td className="whitespace-nowrap text-xs">{formatDateTime(s.lastSeenAt)}</td>
+                  <td>
+                    {s.mfaPending ? (
+                      <Badge tone="amber">MFA pending</Badge>
+                    ) : (
+                      <Badge tone="green">Active</Badge>
+                    )}
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="text-right">
                     {s.userId === actorId ? (
                       <span className="text-xs text-[var(--muted)]">Your session</span>
                     ) : (
@@ -292,6 +304,7 @@ async function SessionsSection({ actorId }: { actorId: string }) {
                         fields={{ userId: s.id }}
                         variant="danger"
                         confirmText={`Revoke this session for ${s.user.email}?`}
+                        inline
                       >
                         Revoke
                       </RowAction>
@@ -347,18 +360,33 @@ async function AuditSection({
     select: { action: true },
   });
 
+  const rows: AuditEntry[] = entries.map((e) => ({
+    id: e.id,
+    time: formatDateTime(e.createdAt),
+    action: e.action,
+    actionLabel: humanizeAction(e.action),
+    result: e.result,
+    actor: e.actorEmail,
+    target: e.targetType
+      ? `${e.targetType}:${e.targetId ? shortId(e.targetId) : "—"}`
+      : null,
+    ip: e.ip,
+    meta: formatMeta(e.meta),
+  }));
+
   return (
     <Card>
       <CardHeader
         title="Audit log"
-        subtitle={`${total} entries${filter ? ` filtered by ${filter}` : ""}`}
+        subtitle={`${total.toLocaleString("en-PH")} entries${filter ? ` filtered by ${filter}` : ""}`}
         action={
           <form method="GET" className="flex items-center gap-2">
             <input type="hidden" name="tab" value="audit" />
             <select
               name="action"
               defaultValue={filter ?? ""}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs focus:border-[var(--brand)] focus:outline-none"
+              aria-label="Filter by action"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs focus:border-[var(--brand)] focus:outline-none"
             >
               <option value="">All actions</option>
               {knownActions.map((a) => (
@@ -369,7 +397,7 @@ async function AuditSection({
             </select>
             <button
               type="submit"
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
             >
               Filter
             </button>
@@ -379,60 +407,35 @@ async function AuditSection({
       {entries.length === 0 ? (
         <EmptyState title="No audit entries" hint="Security-relevant events will appear here." />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="data-table min-w-[880px]">
-            <thead>
-              <tr>
-                <th className="px-5 py-3">Time</th>
-                <th className="px-5 py-3">Action</th>
-                <th className="px-5 py-3">Result</th>
-                <th className="px-5 py-3">Actor</th>
-                <th className="px-5 py-3">Target</th>
-                <th className="px-5 py-3">IP</th>
-                <th className="px-5 py-3">Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => (
-                <tr key={e.id}>
-                  <td className="whitespace-nowrap px-5 py-3 text-xs">{formatDateTime(e.createdAt)}</td>
-                  <td className="whitespace-nowrap px-5 py-3 font-mono text-xs">{e.action}</td>
-                  <td className="px-5 py-3">
-                    <Badge tone={e.result === "SUCCESS" ? "green" : e.result === "DENIED" ? "amber" : "red"}>
-                      {e.result}
-                    </Badge>
-                  </td>
-                  <td className="px-5 py-3 text-xs">{e.actorEmail ?? "—"}</td>
-                  <td className="px-5 py-3 font-mono text-xs">
-                    {e.targetType ? `${e.targetType}:${e.targetId ? shortId(e.targetId) : "—"}` : "—"}
-                  </td>
-                  <td className="px-5 py-3 font-mono text-xs">{e.ip ?? "—"}</td>
-                  <td className="max-w-[260px] truncate px-5 py-3 text-xs text-[var(--muted)]">
-                    {e.meta ? JSON.stringify(e.meta) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AuditTable entries={rows} />
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-[var(--border)] px-5 py-3 text-sm">
+        <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-3 text-sm">
           <Link
             href={`/admin/security?tab=audit&page=${Math.max(pageNum - 1, 1)}${filter ? `&action=${filter}` : ""}`}
-            className={pageNum > 1 ? "font-medium text-[var(--brand)] hover:underline" : "pointer-events-none text-[var(--muted)]"}
+            className={
+              pageNum > 1
+                ? "inline-flex items-center gap-1 font-medium text-[var(--brand)] hover:underline"
+                : "pointer-events-none inline-flex items-center gap-1 text-[var(--muted)] opacity-50"
+            }
           >
-            ← Previous
+            <ChevronLeft className="h-4 w-4" />
+            Previous
           </Link>
           <span className="text-xs text-[var(--muted)]">
             Page {pageNum} of {totalPages}
           </span>
           <Link
             href={`/admin/security?tab=audit&page=${Math.min(pageNum + 1, totalPages)}${filter ? `&action=${filter}` : ""}`}
-            className={pageNum < totalPages ? "font-medium text-[var(--brand)] hover:underline" : "pointer-events-none text-[var(--muted)]"}
+            className={
+              pageNum < totalPages
+                ? "inline-flex items-center gap-1 font-medium text-[var(--brand)] hover:underline"
+                : "pointer-events-none inline-flex items-center gap-1 text-[var(--muted)] opacity-50"
+            }
           >
-            Next →
+            Next
+            <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
       )}
