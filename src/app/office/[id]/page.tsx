@@ -46,7 +46,7 @@ export default async function DepartmentPreviewPage({ params }: Props) {
 
   return (
     <PublicShell>
-      <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
+      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
         <Link
           href="/#departments"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--brand)] hover:underline"
@@ -55,8 +55,8 @@ export default async function DepartmentPreviewPage({ params }: Props) {
           All departments &amp; offices
         </Link>
 
-        <div className="mt-5 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs">
-          <div className="relative h-64 bg-[var(--brand-strong)] sm:h-80">
+        <div className="mt-4 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+          <div className="relative h-56 bg-[var(--brand-strong)] sm:h-72">
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -67,36 +67,44 @@ export default async function DepartmentPreviewPage({ params }: Props) {
             ) : (
               <Landmark className="absolute inset-0 m-auto h-16 w-16 text-white/30" />
             )}
-            <span className="absolute left-5 top-5 inline-flex items-center gap-1.5 rounded-md bg-[var(--surface)]/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand)] backdrop-blur">
+            <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded bg-[var(--surface)]/95 px-2.5 py-1 text-xs font-semibold text-[var(--brand)]">
               <Landmark className="h-3.5 w-3.5" />
               Office preview
+            </span>
+            <span
+              className={`absolute right-4 top-4 inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold text-white ${
+                department.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+              }`}
+            >
+              {department.officeOpen ? "Office open" : "Office closed"}
             </span>
           </div>
 
           <div className="p-6 sm:p-8">
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-[var(--brand)]">
-              {department.name}
-            </h1>
-            {department.building && (
-              <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-[var(--muted)]">
-                <Building2 className="h-4 w-4" />
-                {department.building}
-              </p>
-            )}
-
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              <Badge tone={department.officeOpen ? "green" : "red"}>
-                {department.officeOpen ? "Office open" : "Office closed"}
-              </Badge>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h1 className="font-display text-3xl font-semibold tracking-tight text-[var(--brand)]">
+                  {department.name}
+                </h1>
+                {department.building && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-[var(--muted)]">
+                    <Building2 className="h-4 w-4" />
+                    {department.building}
+                  </p>
+                )}
+              </div>
               <Badge tone={department.headInOffice ? "brand" : "amber"}>
                 {department.headInOffice ? "Head of office in" : "Head of office out"}
               </Badge>
             </div>
+
             {(!department.officeOpen || !department.headInOffice) && (
-              <p className="mt-3 rounded-lg border border-[var(--warning)]/20 bg-[var(--warning-soft)] px-3 py-2 text-sm text-[var(--warning)]">
-                {!department.officeOpen
-                  ? "This office is currently closed."
-                  : "The head of this office is currently out."}{" "}
+              <p className="mt-4 rounded-lg border border-[var(--warning)]/25 bg-[var(--warning-soft)] px-4 py-3 text-sm text-[var(--warning-strong)]">
+                <strong className="font-semibold">
+                  {!department.officeOpen
+                    ? "This office is currently closed."
+                    : "The head of this office is currently out."}
+                </strong>{" "}
                 Please check with the Front Desk before visiting.
                 {department.statusUpdatedAt
                   ? ` Updated ${department.statusUpdatedAt.toLocaleString("en-PH", {
@@ -110,12 +118,10 @@ export default async function DepartmentPreviewPage({ params }: Props) {
               </p>
             )}
 
-            <div className="mt-6 grid gap-4 border-t border-[var(--border)] pt-6 sm:grid-cols-2">
+            <div className="mt-6 grid gap-6 border-t border-[var(--border)] pt-6 sm:grid-cols-2">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
-                  Visiting this office?
-                </p>
-                <p className="mt-1 text-sm leading-relaxed">
+                <h2 className="text-base font-semibold tracking-tight">Visiting this office?</h2>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">
                   Pre-register online and choose {department.name} as one of your stops. Your QR
                   pass covers every office on your itinerary.
                 </p>
@@ -125,9 +131,9 @@ export default async function DepartmentPreviewPage({ params }: Props) {
                 </Link>
               </div>
 
-              <dl className="space-y-2.5 rounded-lg bg-[var(--surface-muted)] p-4 text-sm">
+              <dl className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4 text-sm">
                 {department.contactPerson && (
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-2.5">
                     <User className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" />
                     <div>
                       <dt className="text-xs text-[var(--muted)]">Contact person</dt>
@@ -136,7 +142,7 @@ export default async function DepartmentPreviewPage({ params }: Props) {
                   </div>
                 )}
                 {department.contactEmail && (
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-2.5">
                     <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" />
                     <div>
                       <dt className="text-xs text-[var(--muted)]">Office email</dt>
@@ -144,7 +150,7 @@ export default async function DepartmentPreviewPage({ params }: Props) {
                     </div>
                   </div>
                 )}
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-2.5">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" />
                   <div>
                     <dt className="text-xs text-[var(--muted)]">Office hours</dt>

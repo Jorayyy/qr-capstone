@@ -32,6 +32,21 @@ export const QUICK_LINKS = [
   { label: "Contact Us", href: "#contact" },
 ] as const;
 
+export const ANNOUNCEMENTS = [
+  {
+    label: "Visitor registration is open — pre-register for your QR pass",
+    href: "/register",
+  },
+  {
+    label: "Bring the same valid ID you used at registration",
+    href: "/#guidelines",
+  },
+  {
+    label: "Check posted closed offices before heading to a department",
+    href: "/#departments",
+  },
+] as const;
+
 export const ENTRY_STEPS = [
   {
     title: "Pre-register online",

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { portalHome } from "@/lib/portal";
-import { buttonClass, Badge } from "@/components/ui";
+import { buttonClass } from "@/components/ui";
 import { PublicShell, ACCENT_BUTTON } from "@/components/public-shell";
 import CampusMap from "@/components/campus-map";
 import { departmentPhotoSrc } from "@/lib/photos";
@@ -12,6 +12,7 @@ import {
   SITE,
   ABOUT,
   QUICK_LINKS,
+  ANNOUNCEMENTS,
   ENTRY_STEPS,
   ENTRY_REQUIREMENTS,
   PRIVACY_NOTICE,
@@ -19,14 +20,17 @@ import {
 import {
   ArrowRight,
   ArrowUpRight,
+  Building2,
   CheckCircle2,
+  DoorClosed,
   Landmark,
   LogIn,
-  DoorClosed,
+  Mail,
   MapPin,
+  Megaphone,
+  Phone,
   QrCode,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -35,15 +39,11 @@ export const metadata: Metadata = {
     "Visitor entry, campus map, departments and visitor guidelines for Eastern Visayas State University.",
 };
 
-const SECTION = "scroll-mt-28 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:py-24";
+const SECTION = "scroll-mt-28 mx-auto w-full max-w-7xl px-4 py-14 sm:px-6 lg:py-20";
 
-const EYEBROW =
-  "text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--brand)]/65";
-
-const H2 = "mt-2 font-display text-3xl font-semibold tracking-tight text-[var(--brand)] sm:text-4xl";
+const H2 = "font-display text-3xl font-semibold tracking-tight text-[var(--brand)] sm:text-4xl";
 
 const BAND = "border-y border-[var(--border)] bg-[var(--surface)]";
-
 
 export default async function Home() {
   const user = await getSession();
@@ -78,80 +78,131 @@ export default async function Home() {
         />
         <div
           aria-hidden
-          className="absolute inset-0 bg-gradient-to-r from-[var(--brand-strong)]/95 via-[var(--brand)]/90 to-[var(--brand-strong)]/50"
-        />
-        <div
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 h-px bg-[var(--accent)]/70"
+          className="absolute inset-0 bg-gradient-to-r from-[var(--brand-strong)]/95 via-[var(--brand-strong)]/85 to-[var(--brand)]/65"
         />
 
-        <div className="relative mx-auto grid w-full max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-28">
+        <div className="relative mx-auto grid w-full max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-24">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[var(--accent)]">
-              Welcome to
-            </p>
-            <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              {SITE.university}
+            <p className="text-sm font-semibold text-[var(--accent)]">{SITE.motto}</p>
+            <h1 className="mt-3 max-w-2xl text-balance font-display text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              EVSU Visitor Management
             </h1>
-            <div className="mt-5 h-px w-16 bg-[var(--accent)]" />
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
-              A premier state university in Eastern Visayas, committed to academic excellence,
-              innovation, and community development.
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">
+              Register once, get a QR pass by email, and check in at the Main Gate. Check which
+              offices are open, find your destination on the campus map, and review visitor
+              guidelines before you arrive.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="#map" className={ACCENT_BUTTON}>
-                Explore Our Campus
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/register" className={ACCENT_BUTTON}>
+                Register as visitor
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/checkin"
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
               >
                 <QrCode className="h-4 w-4" />
                 I have a pass
               </Link>
             </div>
+            <dl className="mt-8 grid max-w-xl gap-3 border-t border-white/20 pt-5 text-sm text-white/80 sm:grid-cols-3">
+              <div>
+                <dt className="font-semibold text-white">No account needed</dt>
+                <dd>Pre-register with your ID and email</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-white">QR pass by email</dt>
+                <dd>Show it with your physical ID</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-white">Enter at the Main Gate</dt>
+                <dd>{SITE.address}</dd>
+              </div>
+            </dl>
           </div>
 
-          <div className="rounded-xl border border-white/20 bg-[var(--surface)] p-6 sm:p-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--brand)]">
-              <Users className="h-6 w-6 text-white" />
-            </div>
-            <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight text-[var(--brand)]">
-              Visitor Registration
+          <div className="rounded-lg border border-white/20 bg-[var(--surface)] p-6 sm:p-7">
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-[var(--brand)]">
+              Visitor registration
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              Pre-register online, scan your ID, and get your QR pass by email before you arrive.
+              Pre-register online, scan your ID, and receive your QR pass before you arrive on
+              campus.
             </p>
+            <ol className="mt-5 space-y-2.5 border-y border-[var(--border)] py-4 text-sm">
+              <li className="flex gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
+                <span>Scan your valid ID and enter your visit details.</span>
+              </li>
+              <li className="flex gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
+                <span>Choose the offices you need to visit.</span>
+              </li>
+              <li className="flex gap-2.5">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
+                <span>Receive your QR pass and reference number by email.</span>
+              </li>
+            </ol>
             <Link href="/register" className={buttonClass("primary", "mt-5 w-full")}>
-              Start Registration
+              Start registration
               <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/checkin"
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 text-sm font-semibold text-[var(--brand)] hover:underline"
+            >
+              <LogIn className="h-4 w-4" />
+              Already registered? Check in
             </Link>
           </div>
         </div>
       </section>
 
+      <section
+        aria-label="Campus notices"
+        className="border-b border-[var(--border)] bg-[var(--accent-soft)]"
+      >
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:gap-6">
+          <p className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[var(--brand-strong)]">
+            <Megaphone className="h-4 w-4" />
+            Campus notices
+          </p>
+          <ul className="flex flex-1 flex-col gap-1 text-sm text-[var(--brand-strong)] lg:flex-row lg:flex-wrap lg:gap-x-6">
+            {ANNOUNCEMENTS.map((item) => (
+              <li key={item.label}>
+                <Link
+                  href={item.href}
+                  className="inline-flex items-start gap-1.5 hover:underline"
+                >
+                  <span>{item.label}</span>
+                  <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section id="map" className={SECTION}>
-        <div className="grid gap-10 lg:grid-cols-[0.65fr_1.35fr] lg:items-center">
+        <div className="grid gap-8 lg:grid-cols-[0.65fr_1.35fr] lg:items-center">
           <div>
-            <p className={EYEBROW}>Campus</p>
-            <h2 className={H2}>Campus Map</h2>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
+            <h2 className={H2}>Campus map</h2>
+            <p className="mt-3 text-base leading-relaxed text-[var(--muted)]">
               Find your destination easily. Explore the university buildings, departments, and
               offices — the Main Gate is where visitors enter and register.
             </p>
-            <div className="mt-6 flex gap-3 border-t border-[var(--border)] pt-5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--brand)] text-[11px] font-semibold text-white">
-                1
-              </span>
-              <p className="text-sm leading-relaxed text-[var(--foreground)]">
-                <strong className="font-semibold">Main Gate</strong> — present your ID at the
-                Front Desk to register and receive your QR pass.
+            <div className="mt-6 border-t border-[var(--border)] pt-5">
+              <p className="flex items-start gap-2.5 text-sm leading-relaxed text-[var(--foreground)]">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
+                <span>
+                  <strong className="font-semibold">Main Gate</strong> — present your ID at the
+                  Front Desk to register and receive your QR pass.
+                </span>
               </p>
             </div>
             <CampusMap className={buttonClass("primary", "mt-6")}>
               <MapPin className="h-4 w-4" />
-              View Full Map
+              View full map
             </CampusMap>
           </div>
 
@@ -159,7 +210,7 @@ export default async function Home() {
             <img
               src={SITE.campusMap}
               alt="EVSU campus map showing numbered buildings, roads and the main gate"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-colors group-hover:border-[var(--brand)]/30"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] transition-colors group-hover:border-[var(--brand)]/40"
             />
           </CampusMap>
         </div>
@@ -168,23 +219,22 @@ export default async function Home() {
       {closedDepartments.length > 0 ? (
         <section
           aria-label="Closed offices"
-          className="border-b border-[var(--warning)]/20 bg-[var(--warning-soft)]"
+          className="border-y border-[var(--warning)]/25 bg-[var(--warning-soft)]"
         >
-          <div className="mx-auto flex w-full max-w-7xl gap-3 px-4 py-4 sm:px-6">
-            <DoorClosed
-              aria-hidden
-              className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warning)]"
-            />
-            <div className="min-w-0 text-sm text-[var(--warning)]">
-              <p className="font-semibold">
+          <div className="mx-auto flex w-full max-w-7xl items-start gap-4 px-4 py-5 sm:px-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--warning)]/10 text-[var(--warning)]">
+              <DoorClosed aria-hidden className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 text-sm">
+              <p className="font-semibold text-[var(--warning-strong)]">
                 {closedDepartments.length === 1
-                  ? "1 office is currently closed:"
-                  : `${closedDepartments.length} offices are currently closed:`}
+                  ? "1 office is currently closed"
+                  : `${closedDepartments.length} offices are currently closed`}
               </p>
               <p className="mt-1 font-medium text-[var(--foreground)]">
-                {closedDepartments.map((d) => d.name).join(" · ")}
+                {closedDepartments.map((d) => d.name).join(", ")}
               </p>
-              <p className="mt-1 text-xs">
+              <p className="mt-1 text-xs text-[var(--warning-strong)]/85">
                 Please check with the Front Desk before visiting.
                 {closedUpdatedAt
                   ? ` Status updated ${closedUpdatedAt.toLocaleString("en-PH", {
@@ -205,15 +255,13 @@ export default async function Home() {
         <section id="departments" className={SECTION}>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className={EYEBROW}>Directory</p>
-              <h2 className={H2}>Our Departments &amp; Offices</h2>
-              <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
-                Explore our colleges, academic departments, and administrative offices.
+              <h2 className={H2}>Departments &amp; offices</h2>
+              <p className="mt-3 text-base leading-relaxed text-[var(--muted)]">
+                Explore our colleges, academic departments, and administrative offices. Status is
+                updated by each office.
               </p>
             </div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--brand)]/50">
-              Ask the Front Desk for directions
-            </p>
+            <p className="text-sm text-[var(--muted)]">Ask the Front Desk for directions.</p>
           </div>
 
           {departments.length === 0 ? (
@@ -226,9 +274,13 @@ export default async function Home() {
                 <Link
                   key={d.id}
                   href={`/office/${d.id}`}
-                  className="group block overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--brand)]/30"
+                  className={`group flex flex-col overflow-hidden rounded-lg border bg-[var(--surface)] transition-colors ${
+                    d.officeOpen
+                      ? "border-[var(--border)] hover:border-[var(--brand)]/40"
+                      : "border-[var(--danger)]/30 hover:border-[var(--danger)]/60"
+                  }`}
                 >
-                  <div className="relative h-36 overflow-hidden bg-[var(--brand-soft)]">
+                  <div className="relative h-44 overflow-hidden bg-[var(--brand-soft)]">
                     {d.photoPath ? (
                       <img
                         src={departmentPhotoSrc(d.photoPath) ?? undefined}
@@ -240,32 +292,30 @@ export default async function Home() {
                     ) : (
                       <Landmark
                         aria-hidden
-                        className="absolute inset-0 m-auto h-9 w-9 text-[var(--brand)]/30"
+                        className="absolute inset-0 m-auto h-10 w-10 text-[var(--brand)]/30"
                       />
                     )}
+                    <span
+                      className={`absolute left-3 top-3 inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white ${
+                        d.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+                      }`}
+                    >
+                      {d.officeOpen ? "Office open" : "Office closed"}
+                    </span>
                   </div>
-                  <div className="px-5 py-4">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
-                        <Landmark className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-semibold leading-snug tracking-tight">{d.name}</h3>
-                        {d.building ? (
-                          <p className="mt-1 text-[11px] uppercase tracking-[0.08em] text-[var(--muted)]">
-                            {d.building}
-                          </p>
-                        ) : null}
-                        <span className="mt-2 inline-block">
-                          <Badge tone={d.officeOpen ? "green" : "red"}>
-                            {d.officeOpen ? "Office open" : "Office closed"}
-                          </Badge>
-                        </span>
-                      </div>
-                    </div>
-                    <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand)]">
+                  <div className="flex flex-1 flex-col px-5 py-4">
+                    <h3 className="text-base font-semibold leading-snug tracking-tight">
+                      {d.name}
+                    </h3>
+                    {d.building ? (
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--muted)]">
+                        <Building2 className="h-3.5 w-3.5 shrink-0" />
+                        {d.building}
+                      </p>
+                    ) : null}
+                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand)]">
                       View office
-                      <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                      <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
                     </span>
                   </div>
                 </Link>
@@ -278,9 +328,8 @@ export default async function Home() {
       <section id="steps" className={SECTION}>
         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
           <div className="lg:sticky lg:top-32 lg:self-start">
-            <p className={EYEBROW}>Registration</p>
             <h2 className={H2}>How to enter</h2>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
+            <p className="mt-3 max-w-sm text-base leading-relaxed text-[var(--muted)]">
               Pre-register online for a QR pass, or register at the Front Desk when you arrive.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
@@ -295,23 +344,19 @@ export default async function Home() {
             </div>
           </div>
 
-          <div className="relative">
-            <div
-              aria-hidden
-              className="absolute bottom-6 left-5 top-6 w-px bg-[var(--border)]"
-            />
-            <ol className="space-y-9">
-              {ENTRY_STEPS.map((step, i) => (
-                <li key={step.title} className="relative pl-14">
-                  <span className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-sm font-semibold text-[var(--brand)]">
-                    {i + 1}
-                  </span>
-                  <h3 className="pt-1.5 text-base font-semibold tracking-tight">{step.title}</h3>
+          <ol className="divide-y divide-[var(--border)] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+            {ENTRY_STEPS.map((step, i) => (
+              <li key={step.title} className="flex gap-4 px-5 py-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-base font-semibold tracking-tight">{step.title}</h3>
                   <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{step.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
@@ -319,8 +364,7 @@ export default async function Home() {
         <div className={SECTION}>
           <div className="grid gap-8 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-[var(--border)]">
             <section className="lg:pr-8">
-              <p className={EYEBROW}>The University</p>
-              <h2 className="mt-2 font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
+              <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
                 About EVSU
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{ABOUT}</p>
@@ -330,15 +374,14 @@ export default async function Home() {
                 rel="noreferrer"
                 className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--brand)] hover:underline"
               >
-                Learn More About Us
+                Learn more about EVSU
                 <ArrowRight className="h-4 w-4" />
               </a>
             </section>
 
             <section id="guidelines" className="scroll-mt-28 lg:px-8">
-              <p className={EYEBROW}>Before you visit</p>
-              <h2 className="mt-2 font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
-                Visitor Guidelines
+              <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
+                Visitor guidelines
               </h2>
               <ul className="mt-3 space-y-2.5">
                 {ENTRY_REQUIREMENTS.map((req) => (
@@ -351,9 +394,8 @@ export default async function Home() {
             </section>
 
             <section className="lg:px-8">
-              <p className={EYEBROW}>Shortcuts</p>
-              <h2 className="mt-2 font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
-                Quick Links
+              <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
+                Quick links
               </h2>
               <ul className="mt-3 space-y-2.5">
                 {QUICK_LINKS.map((link) => (
@@ -373,19 +415,24 @@ export default async function Home() {
               </ul>
             </section>
 
-            <section className="relative isolate flex min-h-52 items-end overflow-hidden rounded-xl p-6 lg:ml-8">
-              <div
-                aria-hidden
-                className="absolute inset-0 bg-cover bg-center"
-                style={{ backgroundImage: "url('/bg.jpg')" }}
-              />
-              <div aria-hidden className="absolute inset-0 bg-[var(--brand-strong)]/75" />
-              <blockquote className="relative font-display text-base italic leading-relaxed text-white">
-                “Together, we build a brighter future.”
-                <footer className="mt-2 font-sans text-[11px] not-italic uppercase tracking-[0.14em] text-white/70">
-                  {SITE.university}
-                </footer>
-              </blockquote>
+            <section className="lg:pl-8">
+              <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
+                Front Desk
+              </h2>
+              <ul className="mt-3 space-y-3 text-sm text-[var(--muted)]">
+                <li className="flex gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]/70" />
+                  <span>{SITE.address}</span>
+                </li>
+                <li className="flex gap-2.5">
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]/70" />
+                  <span>{SITE.contactPhone}</span>
+                </li>
+                <li className="flex gap-2.5">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]/70" />
+                  <span className="break-all">{SITE.contactEmail}</span>
+                </li>
+              </ul>
             </section>
           </div>
         </div>
@@ -394,8 +441,7 @@ export default async function Home() {
       <section className={SECTION}>
         <div className="grid gap-10 md:grid-cols-2 md:gap-0 md:divide-x md:divide-[var(--border)]">
           <section className="md:pr-10">
-            <p className={EYEBROW}>Front Desk</p>
-            <h2 className="mt-2 font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
+            <h2 className="font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
               Office hours
             </h2>
             <ul className="mt-4 space-y-2.5">
