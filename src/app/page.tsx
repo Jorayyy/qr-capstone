@@ -327,7 +327,7 @@ export default async function Home() {
 
       <section id="steps" className={SECTION}>
         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-          <div className="lg:sticky lg:top-32 lg:self-start">
+          <div>
             <h2 className={H2}>How to enter</h2>
             <p className="mt-3 max-w-sm text-base leading-relaxed text-[var(--muted)]">
               Pre-register online for a QR pass, or register at the Front Desk when you arrive.
