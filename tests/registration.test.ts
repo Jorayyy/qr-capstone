@@ -11,7 +11,7 @@ import {
   resolveVisitWindow,
   todayIso,
 } from "@/lib/registration";
-import { buildingSchema, departmentSchema, publicRegistrationSchema } from "@/lib/validation";
+import { buildingSchema, departmentSchema, noticeSchema, publicRegistrationSchema } from "@/lib/validation";
 import { departmentPhotoSrc } from "@/lib/photos";
 import { buildingLabel, buildingNameKey } from "@/lib/buildings";
 
@@ -588,6 +588,13 @@ describe("buildingSchema and labels", () => {
   it("keys building names case-insensitively", () => {
     expect(buildingNameKey(" Engineering Building ")).toBe("engineering building");
     expect(buildingNameKey("ENGINEERING BUILDING")).toBe("engineering building");
+  });
+
+  it("validates campus notice text", () => {
+    expect(noticeSchema.safeParse({ text: " Campus closed on Friday " }).success).toBe(true);
+    expect(noticeSchema.safeParse({ text: "" }).success).toBe(false);
+    expect(noticeSchema.safeParse({ text: "x".repeat(201) }).success).toBe(false);
+    expect(noticeSchema.safeParse({ text: "Hi", href: "/register" }).success).toBe(false);
   });
 
   it("joins department building names in a stable order", () => {

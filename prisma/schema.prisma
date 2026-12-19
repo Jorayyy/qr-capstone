@@ -212,6 +212,16 @@ model DepartmentBuilding {
   @@map("department_buildings")
 }
 
+model CampusNotice {
+  id        String   @id @default(uuid())
+  text      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("campus_notices")
+}
+
 model DepartmentPhoto {
   id           String     @id @default(uuid())
   departmentId String

@@ -249,6 +249,8 @@ export const departmentSchema = z
 
 export const buildingSchema = z.object({ name: requiredText(100, "Building name") }).strict();
 
+export const noticeSchema = z.object({ text: requiredText(200, "Notice") }).strict();
+
 export const campusClosingSchema = z
   .object({
     closingTime: z

@@ -14,7 +14,6 @@ import {
   SITE,
   ABOUT,
   QUICK_LINKS,
-  ANNOUNCEMENTS,
   ENTRY_STEPS,
   ENTRY_REQUIREMENTS,
   PRIVACY_NOTICE,
@@ -51,7 +50,7 @@ export default async function Home() {
   const user = await getSession();
   if (user) redirect(portalHome(user.role));
 
-  const [departments, closedDepartments] = await Promise.all([
+  const [departments, closedDepartments, notices] = await Promise.all([
     db.department.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -68,6 +67,11 @@ export default async function Home() {
       where: { isActive: true, officeOpen: false },
       orderBy: { name: "asc" },
       select: { id: true, name: true, statusUpdatedAt: true },
+    }),
+    db.campusNotice.findMany({
+      where: { isActive: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, text: true },
     }),
   ]);
 
@@ -91,6 +95,31 @@ export default async function Home() {
 
   return (
     <PublicShell>
+      {notices.length > 0 ? (
+        <section
+          aria-label="Campus notices"
+          className="border-b border-[var(--accent)]/50 bg-[var(--brand-strong)]"
+        >
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:gap-5">
+            <p className="inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--brand-strong)]">
+              <Megaphone className="h-3.5 w-3.5" />
+              Campus notices
+            </p>
+            <ul className="flex flex-1 flex-col gap-2 text-sm font-medium leading-snug text-white sm:flex-row sm:flex-wrap sm:gap-x-6 sm:gap-y-1.5">
+              {notices.map((notice) => (
+                <li key={notice.id} className="flex items-start gap-2">
+                  <span
+                    aria-hidden
+                    className="mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
+                  />
+                  <span>{notice.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
       <section className="relative isolate overflow-hidden bg-[var(--brand-strong)]">
         <div
           aria-hidden
@@ -176,31 +205,6 @@ export default async function Home() {
               Already registered? Check in
             </Link>
           </div>
-        </div>
-      </section>
-
-      <section
-        aria-label="Campus notices"
-        className="border-b border-[var(--border)] bg-[var(--accent-soft)]"
-      >
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:gap-6">
-          <p className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[var(--brand-strong)]">
-            <Megaphone className="h-4 w-4" />
-            Campus notices
-          </p>
-          <ul className="flex flex-1 flex-col gap-1 text-sm text-[var(--brand-strong)] lg:flex-row lg:flex-wrap lg:gap-x-6">
-            {ANNOUNCEMENTS.map((item) => (
-              <li key={item.label}>
-                <Link
-                  href={item.href}
-                  className="inline-flex items-start gap-1.5 hover:underline"
-                >
-                  <span>{item.label}</span>
-                  <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                </Link>
-              </li>
-            ))}
-          </ul>
         </div>
       </section>
 

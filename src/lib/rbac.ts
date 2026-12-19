@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   "department:read": ["ADMIN", "STAFF", "SECURITY", "RECEPTIONIST"],
   "department:status": ["ADMIN", "STAFF", "RECEPTIONIST"],
   "department:manage": ["ADMIN"],
+  "notice:manage": ["ADMIN"],
   "users:manage": ["ADMIN"],
   "sessions:manage": ["ADMIN"],
   "audit:read": ["ADMIN", "SECURITY"],
