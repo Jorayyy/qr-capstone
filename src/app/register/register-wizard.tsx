@@ -390,7 +390,7 @@ export default function RegisterWizard({ departments }: { departments: Departmen
 
   return (
     <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr]">
-      <aside className="lg:sticky lg:top-28 lg:self-start">
+      <aside>
         <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--brand)]/55">Visitor registration</p>
         <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-[var(--brand)] sm:text-4xl">
           Pre-register your visit
