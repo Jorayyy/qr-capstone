@@ -7,6 +7,7 @@ import { portalHome } from "@/lib/portal";
 import { buttonClass } from "@/components/ui";
 import { PublicShell, ACCENT_BUTTON } from "@/components/public-shell";
 import CampusMap from "@/components/campus-map";
+import { NoticeTicker } from "@/components/notice-ticker";
 import { DepartmentPhotoCarousel } from "@/components/department-photo-carousel";
 import { departmentPhotoPaths } from "@/lib/photos";
 import { buildingNames } from "@/lib/buildings";
@@ -28,7 +29,6 @@ import {
   LogIn,
   Mail,
   MapPin,
-  Megaphone,
   Phone,
   QrCode,
   ShieldCheck,
@@ -95,30 +95,7 @@ export default async function Home() {
 
   return (
     <PublicShell>
-      {notices.length > 0 ? (
-        <section
-          aria-label="Campus notices"
-          className="border-b border-[var(--accent)]/50 bg-[var(--brand-strong)]"
-        >
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:gap-5">
-            <p className="inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--brand-strong)]">
-              <Megaphone className="h-3.5 w-3.5" />
-              Campus notices
-            </p>
-            <ul className="flex flex-1 flex-col gap-2 text-sm font-medium leading-snug text-white sm:flex-row sm:flex-wrap sm:gap-x-6 sm:gap-y-1.5">
-              {notices.map((notice) => (
-                <li key={notice.id} className="flex items-start gap-2">
-                  <span
-                    aria-hidden
-                    className="mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
-                  />
-                  <span>{notice.text}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      ) : null}
+      {notices.length > 0 ? <NoticeTicker notices={notices} /> : null}
 
       <section className="relative isolate overflow-hidden bg-[var(--brand-strong)]">
         <div
