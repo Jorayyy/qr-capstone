@@ -81,20 +81,6 @@ export default async function Home() {
     .sort((a, b) => b.getTime() - a.getTime())[0];
 
   const sortedDepartments = [...departments].sort((a, b) => a.name.localeCompare(b.name));
-  const officeLetter = (name: string) => {
-    const first = name.trim().charAt(0).toUpperCase();
-    return /[A-Z]/.test(first) ? first : "#";
-  };
-  const officeLetters = [
-    ...new Set(sortedDepartments.map((d) => officeLetter(d.name))),
-  ].sort((a, b) => (a === "#" ? 1 : b === "#" ? -1 : a.localeCompare(b)));
-  const officeGroups = officeLetters.map(
-    (letter) =>
-      [
-        letter,
-        sortedDepartments.filter((d) => officeLetter(d.name) === letter),
-      ] as const
-  );
 
   return (
     <PublicShell>
@@ -262,8 +248,8 @@ export default async function Home() {
             <div>
               <h2 className={H2}>Departments &amp; offices</h2>
               <p className="mt-3 text-base leading-relaxed text-[var(--muted)]">
-                Browse all colleges, academic departments, and administrative offices A–Z. Status is
-                updated by each office.
+                Browse all colleges, academic departments, and administrative offices, listed A–Z
+                by name. Status is updated by each office.
               </p>
             </div>
             <p className="text-sm text-[var(--muted)]">Ask the Front Desk for directions.</p>
@@ -274,73 +260,61 @@ export default async function Home() {
               The department directory is being updated. Please ask the Front Desk for assistance.
             </p>
           ) : (
-            <div className="mt-8 space-y-8">
-              {officeGroups.map(([letter, list]) => (
-                <div key={letter}>
-                  <h3 className="flex items-baseline gap-2 border-b border-[var(--border)] pb-2 font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
-                    {letter}
-                    <span className="text-sm font-normal text-[var(--muted)]">
-                      {list.length} office{list.length === 1 ? "" : "s"}
-                    </span>
-                  </h3>
-                  <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    {list.map((d) => {
-                      const photos = departmentPhotoPaths(d);
-                      const building = buildingLabel(d.buildings) ?? "Other offices";
-                      return (
-                        <Link
-                          key={d.id}
-                          href={`/office/${d.id}`}
-                          className={`group flex flex-col overflow-hidden rounded-lg border bg-[var(--surface)] transition-colors ${
-                            d.officeOpen
-                              ? "border-[var(--border)] hover:border-[var(--brand)]/40"
-                              : "border-[var(--danger)]/30 hover:border-[var(--danger)]/60"
-                          }`}
-                        >
-                          <div className="relative h-44 overflow-hidden bg-[var(--brand-soft)]">
-                            {photos.length > 0 ? (
-                              <DepartmentPhotoCarousel photos={photos} alt={`${d.name} building`} />
-                            ) : (
-                              <Landmark
-                                aria-hidden
-                                className="absolute inset-0 m-auto h-10 w-10 text-[var(--brand)]/30"
-                              />
-                            )}
-                            <span
-                              className={`absolute left-3 top-3 inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white ${
-                                d.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
-                              }`}
-                            >
-                              {d.officeOpen ? "Office open" : "Office closed"}
-                            </span>
-                            {photos.length > 1 ? (
-                              <span className="absolute right-3 top-3 inline-flex items-center rounded bg-[var(--surface)]/90 px-2 py-1 text-[11px] font-semibold text-[var(--brand)]">
-                                {photos.length} photos
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="flex flex-1 flex-col px-5 py-4">
-                            <h4 className="text-base font-semibold leading-snug tracking-tight">
-                              {d.name}
-                            </h4>
-                            <p className="mt-1.5 flex items-start gap-1.5 text-sm text-[var(--muted)]">
-                              <Building2
-                                aria-hidden
-                                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]/70"
-                              />
-                              <span>{building}</span>
-                            </p>
-                            <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-[var(--brand)]">
-                              View office
-                              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                            </span>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {sortedDepartments.map((d) => {
+                const photos = departmentPhotoPaths(d);
+                const building = buildingLabel(d.buildings) ?? "Other offices";
+                return (
+                  <Link
+                    key={d.id}
+                    href={`/office/${d.id}`}
+                    className={`group flex flex-col overflow-hidden rounded-lg border bg-[var(--surface)] transition-colors ${
+                      d.officeOpen
+                        ? "border-[var(--border)] hover:border-[var(--brand)]/40"
+                        : "border-[var(--danger)]/30 hover:border-[var(--danger)]/60"
+                    }`}
+                  >
+                    <div className="relative h-44 overflow-hidden bg-[var(--brand-soft)]">
+                      {photos.length > 0 ? (
+                        <DepartmentPhotoCarousel photos={photos} alt={`${d.name} building`} />
+                      ) : (
+                        <Landmark
+                          aria-hidden
+                          className="absolute inset-0 m-auto h-10 w-10 text-[var(--brand)]/30"
+                        />
+                      )}
+                      <span
+                        className={`absolute left-3 top-3 inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white ${
+                          d.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+                        }`}
+                      >
+                        {d.officeOpen ? "Office open" : "Office closed"}
+                      </span>
+                      {photos.length > 1 ? (
+                        <span className="absolute right-3 top-3 inline-flex items-center rounded bg-[var(--surface)]/90 px-2 py-1 text-[11px] font-semibold text-[var(--brand)]">
+                          {photos.length} photos
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-1 flex-col px-5 py-4">
+                      <h3 className="text-base font-semibold leading-snug tracking-tight">
+                        {d.name}
+                      </h3>
+                      <p className="mt-1.5 flex items-start gap-1.5 text-sm text-[var(--muted)]">
+                        <Building2
+                          aria-hidden
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]/70"
+                        />
+                        <span>{building}</span>
+                      </p>
+                      <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-[var(--brand)]">
+                        View office
+                        <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
