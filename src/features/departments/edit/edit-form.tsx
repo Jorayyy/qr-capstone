@@ -15,6 +15,7 @@ type Department = {
   contactPerson: string | null;
   contactEmail: string | null;
   photoPath: string | null;
+  photos: { path: string }[];
   closingMinute: number | null;
 };
 
@@ -86,7 +87,15 @@ export default function EditDepartmentForm({ department }: { department: Departm
             </p>
           </div>
 
-          <DepartmentPhotoField initialPath={department.photoPath} />
+          <DepartmentPhotoField
+            initialPaths={
+              department.photos.length > 0
+                ? department.photos.map((photo) => photo.path)
+                : department.photoPath
+                  ? [department.photoPath]
+                  : []
+            }
+          />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>

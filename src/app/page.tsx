@@ -7,7 +7,8 @@ import { portalHome } from "@/lib/portal";
 import { buttonClass } from "@/components/ui";
 import { PublicShell, ACCENT_BUTTON } from "@/components/public-shell";
 import CampusMap from "@/components/campus-map";
-import { departmentPhotoSrc } from "@/lib/photos";
+import { DepartmentPhotoCarousel } from "@/components/department-photo-carousel";
+import { departmentPhotoPaths } from "@/lib/photos";
 import {
   SITE,
   ABOUT,
@@ -54,7 +55,14 @@ export default async function Home() {
       where: { isActive: true },
       orderBy: { name: "asc" },
       take: 6,
-      select: { id: true, name: true, building: true, photoPath: true, officeOpen: true },
+      select: {
+        id: true,
+        name: true,
+        building: true,
+        photoPath: true,
+        officeOpen: true,
+        photos: { orderBy: { position: "asc" }, select: { path: true } },
+      },
     }),
     db.department.findMany({
       where: { isActive: true, officeOpen: false },
@@ -270,7 +278,9 @@ export default async function Home() {
             </p>
           ) : (
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {departments.map((d) => (
+              {departments.map((d) => {
+                const photos = departmentPhotoPaths(d);
+                return (
                 <Link
                   key={d.id}
                   href={`/office/${d.id}`}
@@ -281,14 +291,8 @@ export default async function Home() {
                   }`}
                 >
                   <div className="relative h-44 overflow-hidden bg-[var(--brand-soft)]">
-                    {d.photoPath ? (
-                      <img
-                        src={departmentPhotoSrc(d.photoPath) ?? undefined}
-                        alt={`${d.name} building`}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                      />
+                    {photos.length > 0 ? (
+                      <DepartmentPhotoCarousel photos={photos} alt={`${d.name} building`} />
                     ) : (
                       <Landmark
                         aria-hidden
@@ -302,6 +306,11 @@ export default async function Home() {
                     >
                       {d.officeOpen ? "Office open" : "Office closed"}
                     </span>
+                    {photos.length > 1 ? (
+                      <span className="absolute right-3 top-3 inline-flex items-center rounded bg-[var(--surface)]/90 px-2 py-1 text-[11px] font-semibold text-[var(--brand)]">
+                        {photos.length} photos
+                      </span>
+                    ) : null}
                   </div>
                   <div className="flex flex-1 flex-col px-5 py-4">
                     <h3 className="text-base font-semibold leading-snug tracking-tight">
@@ -319,7 +328,8 @@ export default async function Home() {
                     </span>
                   </div>
                 </Link>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

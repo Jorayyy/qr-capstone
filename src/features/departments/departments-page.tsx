@@ -24,6 +24,7 @@ export default async function DepartmentsPage() {
     orderBy: { name: "asc" },
     include: {
       _count: { select: { visits: true, visitStops: true } },
+      photos: { orderBy: { position: "asc" }, take: 1, select: { path: true } },
       visitStops: {
         where: {
           checkedInAt: { not: null },
@@ -80,9 +81,9 @@ export default async function DepartmentsPage() {
               className="group relative flex flex-col overflow-hidden transition-colors hover:border-[var(--brand)]/30"
             >
               <div className="relative h-28 overflow-hidden bg-[var(--brand-soft)]">
-                {d.photoPath ? (
+                {d.photos[0] || d.photoPath ? (
                   <img
-                    src={departmentPhotoSrc(d.photoPath) ?? undefined}
+                    src={departmentPhotoSrc(d.photos[0]?.path ?? d.photoPath) ?? undefined}
                     alt=""
                     className="h-full w-full object-cover"
                   />

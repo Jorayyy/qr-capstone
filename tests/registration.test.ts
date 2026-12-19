@@ -544,14 +544,27 @@ describe("lowConfidenceFields", () => {
   });
 });
 
-describe("departmentSchema photo link", () => {
+describe("departmentSchema photos", () => {
   const base = { name: "Registrar" };
 
   it("accepts an https image link", () => {
-    expect(departmentSchema.safeParse({ ...base, photoPath: "https://example.edu/a.jpg" }).success).toBe(true);
+    expect(
+      departmentSchema.safeParse({ ...base, photoPaths: ["https://example.edu/a.jpg"] }).success
+    ).toBe(true);
   });
 
   it("rejects non-https links", () => {
-    expect(departmentSchema.safeParse({ ...base, photoPath: "http://example.edu/a.jpg" }).success).toBe(false);
+    expect(
+      departmentSchema.safeParse({ ...base, photoPaths: ["http://example.edu/a.jpg"] }).success
+    ).toBe(false);
+  });
+
+  it("rejects more than 3 photos and drops duplicates", () => {
+    const link = "https://example.edu/a.jpg";
+    expect(
+      departmentSchema.safeParse({ ...base, photoPaths: [link, link, link, link] }).success
+    ).toBe(false);
+    const parsed = departmentSchema.safeParse({ ...base, photoPaths: [link, link, ""] });
+    expect(parsed.success && parsed.data.photoPaths).toEqual([link]);
   });
 });

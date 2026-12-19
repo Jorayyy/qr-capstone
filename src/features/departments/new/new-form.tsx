@@ -30,9 +30,9 @@ export default function NewDepartmentPage() {
                 Back to Departments
               </Button>
             </Link>
-            <Link href="/admin/departments/new">
+            <a href="/admin/departments/new">
               <Button>Add Another</Button>
-            </Link>
+            </a>
           </div>
         </Card>
       </div>

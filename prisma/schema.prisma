@@ -185,8 +185,21 @@ model Department {
   visits     Visit[]
   visitStops VisitStop[]
   users      User[]
+  photos     DepartmentPhoto[]
 
   @@map("departments")
+}
+
+model DepartmentPhoto {
+  id           String     @id @default(uuid())
+  departmentId String
+  path         String
+  position     Int        @default(0)
+  createdAt    DateTime   @default(now())
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@index([departmentId])
+  @@map("department_photos")
 }
 
 model Visitor {

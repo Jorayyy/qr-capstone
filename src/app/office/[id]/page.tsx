@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Building2, Clock, Landmark, Mail, User } from "lucide-react";
 import { db } from "@/lib/db";
 import { PublicShell } from "@/components/public-shell";
-import { departmentPhotoSrc } from "@/lib/photos";
+import { DepartmentPhotoCarousel } from "@/components/department-photo-carousel";
+import { departmentPhotoPaths } from "@/lib/photos";
 import { buttonClass, Badge } from "@/components/ui";
 import { SITE } from "@/lib/site-info";
 
@@ -21,6 +22,7 @@ async function loadDepartment(id: string) {
       contactPerson: true,
       contactEmail: true,
       photoPath: true,
+      photos: { orderBy: { position: "asc" }, select: { path: true } },
       officeOpen: true,
       headInOffice: true,
       statusUpdatedAt: true,
@@ -42,7 +44,7 @@ export default async function DepartmentPreviewPage({ params }: Props) {
   const department = await loadDepartment(id);
   if (!department) notFound();
 
-  const photo = departmentPhotoSrc(department.photoPath);
+  const photos = departmentPhotoPaths(department);
 
   return (
     <PublicShell>
@@ -57,12 +59,11 @@ export default async function DepartmentPreviewPage({ params }: Props) {
 
         <div className="mt-4 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
           <div className="relative h-56 bg-[var(--brand-strong)] sm:h-72">
-            {photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={photo}
+            {photos.length > 0 ? (
+              <DepartmentPhotoCarousel
+                photos={photos}
                 alt={`${department.name} building`}
-                className="h-full w-full object-cover"
+                focusable
               />
             ) : (
               <Landmark className="absolute inset-0 m-auto h-16 w-16 text-white/30" />

@@ -226,7 +226,12 @@ export const departmentSchema = z
     building: optionalText(120),
     contactPerson: optionalText(120),
     contactEmail: optionalText(254),
-    photoPath: optionalDepartmentPhotoPath,
+    photoPaths: z
+      .array(optionalDepartmentPhotoPath)
+      .max(3, "Add up to 3 photos.")
+      .transform((paths) => [
+        ...new Set(paths.filter((path): path is string => Boolean(path))),
+      ]),
     closingTime: z
       .string()
       .trim()

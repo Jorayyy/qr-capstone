@@ -56,7 +56,9 @@ function readDepartmentForm(formData: FormData) {
     building: formString(formData, "building"),
     contactPerson: formString(formData, "contactPerson"),
     contactEmail: formString(formData, "contactEmail"),
-    photoPath: formString(formData, "photoPath"),
+    photoPaths: formData
+      .getAll("photoPaths")
+      .map((value) => (typeof value === "string" ? value : "")),
     closingTime: formString(formData, "closingTime"),
   });
 }
@@ -76,7 +78,7 @@ export async function createDepartmentAction(
     };
   }
 
-  const { closingTime, ...fields } = parsed.data;
+  const { closingTime, photoPaths, ...fields } = parsed.data;
   const closingMinute = closingTime ? parseClosingTime(closingTime) : null;
   if (closingTime && closingMinute === null) {
     return { success: false, message: "Enter a valid closing time." };
@@ -89,7 +91,14 @@ export async function createDepartmentAction(
     }
 
     const department = await db.department.create({
-      data: { ...fields, photoPath: fields.photoPath ?? null, closingMinute },
+      data: {
+        ...fields,
+        photoPath: photoPaths[0] ?? null,
+        closingMinute,
+        photos: {
+          create: photoPaths.map((path, position) => ({ path, position })),
+        },
+      },
     });
 
     await recordAudit({
@@ -140,7 +149,7 @@ export async function updateDepartmentAction(
     };
   }
 
-  const { closingTime, ...fields } = parsed.data;
+  const { closingTime, photoPaths, ...fields } = parsed.data;
   const closingMinute = closingTime ? parseClosingTime(closingTime) : null;
   if (closingTime && closingMinute === null) {
     return { success: false, message: "Enter a valid closing time." };
@@ -159,7 +168,15 @@ export async function updateDepartmentAction(
 
     await db.department.update({
       where: { id: departmentId.data },
-      data: { ...fields, photoPath: fields.photoPath ?? null, closingMinute },
+      data: {
+        ...fields,
+        photoPath: photoPaths[0] ?? null,
+        closingMinute,
+        photos: {
+          deleteMany: {},
+          create: photoPaths.map((path, position) => ({ path, position })),
+        },
+      },
     });
 
     await recordAudit({

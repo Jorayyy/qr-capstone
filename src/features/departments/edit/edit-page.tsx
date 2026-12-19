@@ -12,7 +12,10 @@ export default async function EditDepartmentPage({
 
   await requirePermission("department:manage");
 
-  const department = await db.department.findUnique({ where: { id } });
+  const department = await db.department.findUnique({
+    where: { id },
+    include: { photos: { orderBy: { position: "asc" }, select: { path: true } } },
+  });
   if (!department) notFound();
 
   return <EditDepartmentForm department={department} />;
