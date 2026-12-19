@@ -13,6 +13,7 @@ import { isUniqueViolation, nextReferenceCode } from "@/lib/reference";
 import { enqueueVisitStops, phQueueDay } from "@/lib/queue";
 import { formString, qrLookupSchema, registerVisitorSchema, uuidSchema } from "@/lib/validation";
 import { revalidatePortals } from "@/lib/revalidate";
+import { buildingLabel } from "@/lib/buildings";
 
 export type ActionState = {
   success: boolean;
@@ -180,7 +181,12 @@ export async function registerVisitorAction(
   try {
     const department = await db.department.findUnique({
       where: { id: input.departmentId },
-      select: { id: true, name: true, building: true, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        buildings: { select: { building: { select: { name: true } } } },
+      },
     });
     if (!department || !department.isActive) {
       return { success: false, message: "The selected department is unavailable." };
@@ -258,7 +264,7 @@ export async function registerVisitorAction(
             data: {
               visitId: created.id,
               departmentId: input.departmentId,
-              building: department.building,
+              building: buildingLabel(department.buildings),
               purpose: input.purpose,
               purposeOther: input.purposeOther,
               hostName: input.hostName,
@@ -620,7 +626,6 @@ const addStopSchema = z
   .object({
     visitId: uuidSchema,
     departmentId: uuidSchema,
-    building: z.string().trim().max(120).optional(),
     notes: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -628,13 +633,12 @@ const addStopSchema = z
 export async function addVisitStopAction(
   visitId: string,
   departmentId: string,
-  building?: string,
   notes?: string
 ): Promise<VisitActionState> {
   const auth = await guard("visit:transition", "VISIT_STOP_ADDED", visitId);
   if (!auth) return DENIED;
 
-  const parsed = addStopSchema.safeParse({ visitId, departmentId, building, notes });
+  const parsed = addStopSchema.safeParse({ visitId, departmentId, notes });
   if (!parsed.success) return { success: false, message: "Invalid stop details." };
 
   try {
@@ -649,11 +653,16 @@ export async function addVisitStopAction(
 
     const department = await db.department.findUnique({
       where: { id: parsed.data.departmentId },
-      select: { id: true, isActive: true },
+      select: {
+        id: true,
+        isActive: true,
+        buildings: { select: { building: { select: { name: true } } } },
+      },
     });
     if (!department || !department.isActive) {
       return { success: false, message: "The selected department is unavailable." };
     }
+    const building = buildingLabel(department.buildings);
 
     const planned = await db.visitStop.findFirst({
       where: {
@@ -671,7 +680,7 @@ export async function addVisitStopAction(
         data: {
           checkedInAt: new Date(),
           calledAt: new Date(),
-          building: parsed.data.building ?? planned.building,
+          building: building ?? planned.building,
           ...(parsed.data.notes ? { notes: parsed.data.notes } : {}),
         },
       });
@@ -693,7 +702,7 @@ export async function addVisitStopAction(
         data: {
           visitId: parsed.data.visitId,
           departmentId: parsed.data.departmentId,
-          building: parsed.data.building,
+          building,
           checkedInAt: new Date(),
           calledAt: new Date(),
           notes: parsed.data.notes,

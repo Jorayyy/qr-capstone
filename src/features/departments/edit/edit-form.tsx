@@ -3,6 +3,10 @@
 import { useActionState } from "react";
 import { Card, CardHeader, Input, Button } from "@/components/ui";
 import { DepartmentPhotoField } from "@/components/department-photo-field";
+import {
+  DepartmentBuildingPicker,
+  type BuildingOption,
+} from "@/components/department-building-picker";
 import { updateDepartmentAction, type DepartmentActionState } from "@/lib/actions/departments";
 import { formatClosingTime } from "@/lib/closing-time";
 import { ArrowLeft, CheckCircle } from "lucide-react";
@@ -11,15 +15,21 @@ import Link from "next/link";
 type Department = {
   id: string;
   name: string;
-  building: string | null;
   contactPerson: string | null;
   contactEmail: string | null;
   photoPath: string | null;
   photos: { path: string }[];
+  buildings: { buildingId: string }[];
   closingMinute: number | null;
 };
 
-export default function EditDepartmentForm({ department }: { department: Department }) {
+export default function EditDepartmentForm({
+  department,
+  buildings,
+}: {
+  department: Department;
+  buildings: BuildingOption[];
+}) {
   const updateWithId = updateDepartmentAction.bind(null, department.id);
   const [state, formAction, pending] = useActionState<DepartmentActionState, FormData>(
     updateWithId,
@@ -70,10 +80,10 @@ export default function EditDepartmentForm({ department }: { department: Departm
             <Input name="name" required defaultValue={department.name} />
           </div>
 
-          <div>
-            <label className="label">Building (Optional)</label>
-            <Input name="building" defaultValue={department.building ?? ""} />
-          </div>
+          <DepartmentBuildingPicker
+            buildings={buildings}
+            initialIds={department.buildings.map((row) => row.buildingId)}
+          />
 
           <div>
             <label className="label">Closing time (Optional)</label>

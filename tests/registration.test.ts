@@ -11,8 +11,9 @@ import {
   resolveVisitWindow,
   todayIso,
 } from "@/lib/registration";
-import { departmentSchema, publicRegistrationSchema } from "@/lib/validation";
+import { buildingSchema, departmentSchema, publicRegistrationSchema } from "@/lib/validation";
 import { departmentPhotoSrc } from "@/lib/photos";
+import { buildingLabel } from "@/lib/buildings";
 
 describe("formatReference", () => {
   it("pads the sequence to five digits", () => {
@@ -559,6 +560,14 @@ describe("departmentSchema photos", () => {
     ).toBe(false);
   });
 
+  it("accepts building ids and rejects non-uuid values", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const ok = departmentSchema.safeParse({ ...base, buildingIds: [id, id] });
+    expect(ok.success && ok.data.buildingIds).toEqual([id]);
+    expect(departmentSchema.safeParse({ ...base, buildingIds: ["not-a-uuid"] }).success).toBe(false);
+    expect(departmentSchema.safeParse({ ...base }).success).toBe(true);
+  });
+
   it("rejects more than 3 photos and drops duplicates", () => {
     const link = "https://example.edu/a.jpg";
     expect(
@@ -566,5 +575,24 @@ describe("departmentSchema photos", () => {
     ).toBe(false);
     const parsed = departmentSchema.safeParse({ ...base, photoPaths: [link, link, ""] });
     expect(parsed.success && parsed.data.photoPaths).toEqual([link]);
+  });
+});
+
+describe("buildingSchema and labels", () => {
+  it("requires a building name and rejects unknown fields", () => {
+    expect(buildingSchema.safeParse({ name: " Tech Building " }).success).toBe(true);
+    expect(buildingSchema.safeParse({ name: "" }).success).toBe(false);
+    expect(buildingSchema.safeParse({ name: "Tech Building", code: "TB" }).success).toBe(false);
+  });
+
+  it("joins department building names in a stable order", () => {
+    expect(
+      buildingLabel([
+        { building: { name: "Tech Building" } },
+        { building: { name: "Engineering Hall" } },
+      ])
+    ).toBe("Engineering Hall · Tech Building");
+    expect(buildingLabel([])).toBeNull();
+    expect(buildingLabel(undefined)).toBeNull();
   });
 });

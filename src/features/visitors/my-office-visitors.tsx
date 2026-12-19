@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { Avatar, Badge, Card, CardHeader, EmptyState, Metric } from "@/components/ui";
 import { manilaMidnight, manilaParts, PH_TZ } from "@/lib/ph-time";
+import { buildingLabel } from "@/lib/buildings";
 import { Building2 } from "lucide-react";
 
 function expectedLabel(expectedArrival: Date | null, method: string): string {
@@ -36,7 +37,10 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
   const [department, visits] = await Promise.all([
     db.department.findUnique({
       where: { id: departmentId },
-      select: { name: true, building: true },
+      select: {
+        name: true,
+        buildings: { select: { building: { select: { name: true } } } },
+      },
     }),
     db.visit.findMany({
       where: {
@@ -91,6 +95,7 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
   ).length;
   const completed = visits.filter((visit) => visit.status === "CHECKED_OUT").length;
   const officeName = department?.name ?? "My office";
+  const officeBuilding = buildingLabel(department?.buildings);
   const todayLabel = new Date().toLocaleDateString("en-PH", {
     timeZone: PH_TZ,
     weekday: "long",
@@ -102,7 +107,7 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
     <Card>
       <CardHeader
         title="My Office Visitors"
-        subtitle={`${officeName}${department?.building ? ` · ${department.building}` : ""} · ${todayLabel}`}
+        subtitle={`${officeName}${officeBuilding ? ` · ${officeBuilding}` : ""} · ${todayLabel}`}
       />
 
       <div className="flex flex-col divide-y divide-[var(--border)] border-b border-[var(--border)] sm:flex-row sm:divide-x sm:divide-y-0">

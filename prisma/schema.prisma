@@ -169,7 +169,6 @@ model Setting {
 model Department {
   id              String    @id @default(uuid())
   name            String    @unique
-  building        String?
   contactPerson   String?
   contactEmail    String?
   photoPath       String?
@@ -186,8 +185,30 @@ model Department {
   visitStops VisitStop[]
   users      User[]
   photos     DepartmentPhoto[]
+  buildings  DepartmentBuilding[]
 
   @@map("departments")
+}
+
+model Building {
+  id          String               @id @default(uuid())
+  name        String               @unique
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  departments DepartmentBuilding[]
+
+  @@map("buildings")
+}
+
+model DepartmentBuilding {
+  departmentId String
+  buildingId   String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  building     Building   @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@id([departmentId, buildingId])
+  @@index([buildingId])
+  @@map("department_buildings")
 }
 
 model DepartmentPhoto {

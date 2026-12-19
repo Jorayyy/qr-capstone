@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { PublicShell } from "@/components/public-shell";
 import { SITE } from "@/lib/site-info";
+import { buildingLabel } from "@/lib/buildings";
 import RegisterWizard from "./register-wizard";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +14,20 @@ export const metadata: Metadata = {
 };
 
 export default async function RegisterPage() {
-  const departments = await db.department.findMany({
+  const rows = await db.department.findMany({
     where: { isActive: true },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, building: true },
+    select: {
+      id: true,
+      name: true,
+      buildings: { select: { building: { select: { name: true } } } },
+    },
   });
+  const departments = rows.map((department) => ({
+    id: department.id,
+    name: department.name,
+    building: buildingLabel(department.buildings),
+  }));
 
   return (
     <PublicShell>

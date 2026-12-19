@@ -8,6 +8,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { isDashboardPeriod, type DashboardPeriod } from "@/lib/reports";
 import { uuidSchema } from "@/lib/validation";
 import { PH_TZ } from "@/lib/ph-time";
+import { buildingLabel } from "@/lib/buildings";
 import { QrCode } from "lucide-react";
 
 export default async function DashboardPage({
@@ -20,11 +21,20 @@ export default async function DashboardPage({
   const { period: rawPeriod, dept: rawDept } = await searchParams;
   const period: DashboardPeriod = isDashboardPeriod(rawPeriod) ? rawPeriod : "day";
 
-  const departments = await db.department.findMany({
+  const departmentRows = await db.department.findMany({
     where: { isActive: true },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, building: true },
+    select: {
+      id: true,
+      name: true,
+      buildings: { select: { building: { select: { name: true } } } },
+    },
   });
+  const departments = departmentRows.map((department) => ({
+    id: department.id,
+    name: department.name,
+    building: buildingLabel(department.buildings),
+  }));
   const deptId = rawDept ? uuidSchema.safeParse(rawDept) : null;
   const selected =
     departments.find((department) => department.id === (deptId?.success ? deptId.data : undefined)) ??

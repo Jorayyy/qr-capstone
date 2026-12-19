@@ -7,6 +7,7 @@ import { ToggleForm, DeleteForm } from "./actions-client";
 import { OfficeStatusControl } from "./status-control";
 import { CampusClosingForm } from "./campus-closing-form";
 import { departmentPhotoSrc } from "@/lib/photos";
+import { buildingLabel } from "@/lib/buildings";
 import { PH_TZ } from "@/lib/ph-time";
 import { formatClosingTime } from "@/lib/closing-time";
 import { getCampusClosingMinute } from "@/lib/auto-checkout";
@@ -25,6 +26,7 @@ export default async function DepartmentsPage() {
     include: {
       _count: { select: { visits: true, visitStops: true } },
       photos: { orderBy: { position: "asc" }, take: 1, select: { path: true } },
+      buildings: { select: { building: { select: { name: true } } } },
       visitStops: {
         where: {
           checkedInAt: { not: null },
@@ -50,12 +52,20 @@ export default async function DepartmentsPage() {
         title="Departments"
         subtitle="Manage university departments"
         actions={
-          <Link href="/admin/departments/new">
-            <Button>
-              <Plus className="h-4 w-4" />
-              Add Department
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/buildings">
+              <Button variant="secondary">
+                <Landmark className="h-4 w-4" />
+                Buildings
+              </Button>
+            </Link>
+            <Link href="/admin/departments/new">
+              <Button>
+                <Plus className="h-4 w-4" />
+                Add Department
+              </Button>
+            </Link>
+          </div>
         }
       />
 
@@ -102,8 +112,10 @@ export default async function DepartmentsPage() {
               <div className="flex flex-1 flex-col justify-between gap-4 p-4">
                 <div>
                   <h3 className="truncate text-sm font-semibold">{d.name}</h3>
-                  {d.building && (
-                    <p className="mt-0.5 truncate text-xs text-[var(--muted)]">{d.building}</p>
+                  {buildingLabel(d.buildings) && (
+                    <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                      {buildingLabel(d.buildings)}
+                    </p>
                   )}
                   <p className="mt-0.5 text-xs text-[var(--muted)]">
                     Closing: {d.closingMinute != null ? formatClosingTime(d.closingMinute) : "Campus time"}

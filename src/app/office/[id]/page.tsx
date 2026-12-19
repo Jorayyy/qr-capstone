@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { PublicShell } from "@/components/public-shell";
 import { DepartmentPhotoCarousel } from "@/components/department-photo-carousel";
 import { departmentPhotoPaths } from "@/lib/photos";
+import { buildingNames } from "@/lib/buildings";
 import { buttonClass, Badge } from "@/components/ui";
 import { SITE } from "@/lib/site-info";
 
@@ -18,11 +19,11 @@ async function loadDepartment(id: string) {
     select: {
       id: true,
       name: true,
-      building: true,
       contactPerson: true,
       contactEmail: true,
       photoPath: true,
       photos: { orderBy: { position: "asc" }, select: { path: true } },
+      buildings: { select: { building: { select: { name: true } } } },
       officeOpen: true,
       headInOffice: true,
       statusUpdatedAt: true,
@@ -33,9 +34,10 @@ async function loadDepartment(id: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const department = await loadDepartment((await params).id);
   if (!department) return { title: `Office not found · ${SITE.shortName}` };
+  const building = buildingNames(department.buildings).join(" · ");
   return {
     title: `${department.name} · ${SITE.shortName} Visitor Management`,
-    description: `${department.name}${department.building ? ` at ${department.building}` : ""} — office preview and visitor registration for ${SITE.university}.`,
+    description: `${department.name}${building ? ` at ${building}` : ""} — office preview and visitor registration for ${SITE.university}.`,
   };
 }
 
@@ -45,6 +47,7 @@ export default async function DepartmentPreviewPage({ params }: Props) {
   if (!department) notFound();
 
   const photos = departmentPhotoPaths(department);
+  const buildings = buildingNames(department.buildings);
 
   return (
     <PublicShell>
@@ -87,10 +90,10 @@ export default async function DepartmentPreviewPage({ params }: Props) {
                 <h1 className="font-display text-3xl font-semibold tracking-tight text-[var(--brand)]">
                   {department.name}
                 </h1>
-                {department.building && (
+                {buildings.length > 0 && (
                   <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-[var(--muted)]">
                     <Building2 className="h-4 w-4" />
-                    {department.building}
+                    {buildings.join(" · ")}
                   </p>
                 )}
               </div>

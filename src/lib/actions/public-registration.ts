@@ -12,6 +12,7 @@ import { resolveVisitWindow } from "@/lib/registration";
 import { PRIVACY_VERSION } from "@/lib/site-info";
 import { publicRegistrationSchema } from "@/lib/validation";
 import { revalidatePortals } from "@/lib/revalidate";
+import { buildingLabel } from "@/lib/buildings";
 
 export type PublicRegistrationState = {
   success: boolean;
@@ -81,10 +82,19 @@ export async function registerPublicAction(input: unknown): Promise<PublicRegist
     return { success: false, message: "Each office can only be selected once." };
   }
 
-  const departments = await db.department.findMany({
+  const departmentRows = await db.department.findMany({
     where: { id: { in: uniqueDepartmentIds }, isActive: true },
-    select: { id: true, name: true, building: true },
+    select: {
+      id: true,
+      name: true,
+      buildings: { select: { building: { select: { name: true } } } },
+    },
   });
+  const departments = departmentRows.map((department) => ({
+    id: department.id,
+    name: department.name,
+    building: buildingLabel(department.buildings),
+  }));
   if (departments.length !== uniqueDepartmentIds.length) {
     return { success: false, message: "One of the selected offices is unavailable." };
   }

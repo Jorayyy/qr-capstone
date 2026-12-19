@@ -10,6 +10,7 @@ import { AutoCheckoutNotice } from "@/components/auto-checkout-notice";
 import { autoCheckOutOverdueVisits } from "@/lib/auto-checkout";
 import { VisitorCharts } from "@/components/visitor-charts";
 import { PH_TZ } from "@/lib/ph-time";
+import { buildingLabel } from "@/lib/buildings";
 import { QrCode } from "lucide-react";
 
 export default async function StaffDashboardPage() {
@@ -23,7 +24,7 @@ export default async function StaffDashboardPage() {
         select: {
           id: true,
           name: true,
-          building: true,
+          buildings: { select: { building: { select: { name: true } } } },
           officeOpen: true,
           headInOffice: true,
           statusUpdatedAt: true,
@@ -34,6 +35,7 @@ export default async function StaffDashboardPage() {
   });
   const departmentId = profile?.departmentId ?? null;
   const department = profile?.department ?? null;
+  const departmentBuilding = department ? buildingLabel(department.buildings) : null;
 
   const todayLabel = new Date().toLocaleDateString("en-PH", {
     timeZone: PH_TZ,
@@ -64,7 +66,7 @@ export default async function StaffDashboardPage() {
         <Card>
           <CardHeader
             title="Office status"
-            subtitle={`${department.name}${department.building ? ` · ${department.building}` : ""}`}
+            subtitle={`${department.name}${departmentBuilding ? ` · ${departmentBuilding}` : ""}`}
           />
           <div className="space-y-3 p-5">
             <OfficeStatusControl

@@ -104,7 +104,6 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
   const [cameraState, setCameraState] = useState<CameraState>("idle");
   const [departments, setDepartments] = useState<Array<{ id: string; name: string; building: string | null }>>([]);
   const [stopDept, setStopDept] = useState("");
-  const [stopBuilding, setStopBuilding] = useState("");
   const [autoBusy, setAutoBusy] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [undoDeadline, setUndoDeadline] = useState<number | null>(null);
@@ -325,12 +324,11 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
     if (!result || !stopDept) return;
     setFeedback("");
     startTransition(async () => {
-      const res = await addVisitStopAction(result.id, stopDept, stopBuilding || undefined);
+      const res = await addVisitStopAction(result.id, stopDept);
       if (res.success) {
         const updated = await fetch(`/api/visits/lookup?qr=${encodeURIComponent(result.qrCode ?? "")}`).then((r) => r.json());
         setResult(updated);
         setStopDept("");
-        setStopBuilding("");
         setFeedback(res.message);
       } else {
         setFeedback(res.message);
@@ -768,10 +766,12 @@ export default function ScannerPage({ portal }: { portal: Portal }) {
                             )
                         )
                         .map((d) => (
-                          <option key={d.id} value={d.id}>{d.name}</option>
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                            {d.building ? ` (${d.building})` : ""}
+                          </option>
                         ))}
                     </Select>
-                    <Input value={stopBuilding} onChange={(e) => setStopBuilding(e.target.value)} placeholder="Building (optional)" className="flex-1" />
                     <Button onClick={handleAddStop} disabled={!stopDept || isPending}>
                       <Plus className="h-4 w-4" />
                     </Button>

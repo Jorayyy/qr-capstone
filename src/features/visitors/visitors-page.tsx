@@ -11,6 +11,7 @@ import { DeleteVisitorButton } from "./actions-client";
 import { currentPortal } from "@/lib/portal-server";
 import { portalHref } from "@/lib/portal";
 import { isBeforeManilaDay, manilaParts, PH_TZ } from "@/lib/ph-time";
+import { buildingLabel } from "@/lib/buildings";
 
 function timeLabel(value: Date | null | undefined): string {
   if (!value) return "—";
@@ -73,11 +74,20 @@ export default async function VisitorsPage({
     blocked = !limit.ok;
   }
 
-  const departments = await db.department.findMany({
+  const departmentRows = await db.department.findMany({
     where: { isActive: true },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, building: true },
+    select: {
+      id: true,
+      name: true,
+      buildings: { select: { building: { select: { name: true } } } },
+    },
   });
+  const departments = departmentRows.map((department) => ({
+    id: department.id,
+    name: department.name,
+    building: buildingLabel(department.buildings),
+  }));
 
   const visitors = !blocked
     ? await db.visitor.findMany({

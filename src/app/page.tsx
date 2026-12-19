@@ -9,6 +9,7 @@ import { PublicShell, ACCENT_BUTTON } from "@/components/public-shell";
 import CampusMap from "@/components/campus-map";
 import { DepartmentPhotoCarousel } from "@/components/department-photo-carousel";
 import { departmentPhotoPaths } from "@/lib/photos";
+import { buildingNames } from "@/lib/buildings";
 import {
   SITE,
   ABOUT,
@@ -54,14 +55,13 @@ export default async function Home() {
     db.department.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
-      take: 6,
       select: {
         id: true,
         name: true,
-        building: true,
         photoPath: true,
         officeOpen: true,
         photos: { orderBy: { position: "asc" }, select: { path: true } },
+        buildings: { select: { building: { select: { name: true } } } },
       },
     }),
     db.department.findMany({
@@ -75,6 +75,19 @@ export default async function Home() {
     .map((d) => d.statusUpdatedAt)
     .filter((d): d is Date => d != null)
     .sort((a, b) => b.getTime() - a.getTime())[0];
+
+  const groupsByBuilding = new Map<string, typeof departments>();
+  for (const department of departments) {
+    const names = buildingNames(department.buildings);
+    for (const name of names.length > 0 ? names : ["Other offices"]) {
+      const list = groupsByBuilding.get(name);
+      if (list) list.push(department);
+      else groupsByBuilding.set(name, [department]);
+    }
+  }
+  const buildingGroups = [...groupsByBuilding.entries()].sort(([a], [b]) =>
+    a === "Other offices" ? 1 : b === "Other offices" ? -1 : a.localeCompare(b)
+  );
 
   return (
     <PublicShell>
@@ -277,59 +290,66 @@ export default async function Home() {
               The department directory is being updated. Please ask the Front Desk for assistance.
             </p>
           ) : (
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {departments.map((d) => {
-                const photos = departmentPhotoPaths(d);
-                return (
-                <Link
-                  key={d.id}
-                  href={`/office/${d.id}`}
-                  className={`group flex flex-col overflow-hidden rounded-lg border bg-[var(--surface)] transition-colors ${
-                    d.officeOpen
-                      ? "border-[var(--border)] hover:border-[var(--brand)]/40"
-                      : "border-[var(--danger)]/30 hover:border-[var(--danger)]/60"
-                  }`}
-                >
-                  <div className="relative h-44 overflow-hidden bg-[var(--brand-soft)]">
-                    {photos.length > 0 ? (
-                      <DepartmentPhotoCarousel photos={photos} alt={`${d.name} building`} />
-                    ) : (
-                      <Landmark
-                        aria-hidden
-                        className="absolute inset-0 m-auto h-10 w-10 text-[var(--brand)]/30"
-                      />
-                    )}
-                    <span
-                      className={`absolute left-3 top-3 inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white ${
-                        d.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
-                      }`}
-                    >
-                      {d.officeOpen ? "Office open" : "Office closed"}
+            <div className="mt-8 space-y-10">
+              {buildingGroups.map(([buildingName, list]) => (
+                <div key={buildingName}>
+                  <h3 className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight text-[var(--brand)]">
+                    <Building2 className="h-5 w-5 shrink-0" aria-hidden />
+                    {buildingName}
+                    <span className="text-sm font-normal text-[var(--muted)]">
+                      ({list.length} office{list.length === 1 ? "" : "s"})
                     </span>
-                    {photos.length > 1 ? (
-                      <span className="absolute right-3 top-3 inline-flex items-center rounded bg-[var(--surface)]/90 px-2 py-1 text-[11px] font-semibold text-[var(--brand)]">
-                        {photos.length} photos
-                      </span>
-                    ) : null}
+                  </h3>
+                  <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {list.map((d) => {
+                      const photos = departmentPhotoPaths(d);
+                      return (
+                        <Link
+                          key={`${buildingName}-${d.id}`}
+                          href={`/office/${d.id}`}
+                          className={`group flex flex-col overflow-hidden rounded-lg border bg-[var(--surface)] transition-colors ${
+                            d.officeOpen
+                              ? "border-[var(--border)] hover:border-[var(--brand)]/40"
+                              : "border-[var(--danger)]/30 hover:border-[var(--danger)]/60"
+                          }`}
+                        >
+                          <div className="relative h-44 overflow-hidden bg-[var(--brand-soft)]">
+                            {photos.length > 0 ? (
+                              <DepartmentPhotoCarousel photos={photos} alt={`${d.name} building`} />
+                            ) : (
+                              <Landmark
+                                aria-hidden
+                                className="absolute inset-0 m-auto h-10 w-10 text-[var(--brand)]/30"
+                              />
+                            )}
+                            <span
+                              className={`absolute left-3 top-3 inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white ${
+                                d.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+                              }`}
+                            >
+                              {d.officeOpen ? "Office open" : "Office closed"}
+                            </span>
+                            {photos.length > 1 ? (
+                              <span className="absolute right-3 top-3 inline-flex items-center rounded bg-[var(--surface)]/90 px-2 py-1 text-[11px] font-semibold text-[var(--brand)]">
+                                {photos.length} photos
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex flex-1 flex-col px-5 py-4">
+                            <h3 className="text-base font-semibold leading-snug tracking-tight">
+                              {d.name}
+                            </h3>
+                            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand)]">
+                              View office
+                              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                            </span>
+                          </div>
+                        </Link>
+                      );
+                    })}
                   </div>
-                  <div className="flex flex-1 flex-col px-5 py-4">
-                    <h3 className="text-base font-semibold leading-snug tracking-tight">
-                      {d.name}
-                    </h3>
-                    {d.building ? (
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--muted)]">
-                        <Building2 className="h-3.5 w-3.5 shrink-0" />
-                        {d.building}
-                      </p>
-                    ) : null}
-                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand)]">
-                      View office
-                      <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                    </span>
-                  </div>
-                </Link>
-                );
-              })}
+                </div>
+              ))}
             </div>
           )}
         </section>

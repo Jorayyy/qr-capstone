@@ -223,12 +223,16 @@ export type PublicRegistrationInput = z.infer<typeof publicRegistrationSchema>;
 export const departmentSchema = z
   .object({
     name: requiredText(100, "Department name"),
-    building: optionalText(120),
+    buildingIds: z
+      .array(z.string().uuid("Invalid building."))
+      .default([])
+      .transform((ids) => [...new Set(ids)]),
     contactPerson: optionalText(120),
     contactEmail: optionalText(254),
     photoPaths: z
       .array(optionalDepartmentPhotoPath)
       .max(3, "Add up to 3 photos.")
+      .default([])
       .transform((paths) => [
         ...new Set(paths.filter((path): path is string => Boolean(path))),
       ]),
@@ -242,6 +246,8 @@ export const departmentSchema = z
       .optional(),
   })
   .strict();
+
+export const buildingSchema = z.object({ name: requiredText(100, "Building name") }).strict();
 
 export const campusClosingSchema = z
   .object({

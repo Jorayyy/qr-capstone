@@ -5,6 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { LIMITS, WINDOWS, rateLimit } from "@/lib/rate-limit";
 import { jsonError, jsonOk, rateLimitResponse, withApiHandler } from "@/lib/http";
 import { qrLookupSchema } from "@/lib/validation";
+import { buildingLabel } from "@/lib/buildings";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -119,7 +120,13 @@ export async function GET(req: NextRequest) {
             idPhotoUrl: true,
           },
         },
-        department: { select: { id: true, name: true, building: true } },
+        department: {
+          select: {
+            id: true,
+            name: true,
+            buildings: { select: { building: { select: { name: true } } } },
+          },
+        },
         stops: {
           include: { department: { select: { name: true } } },
           orderBy: { checkedInAt: "asc" },
@@ -171,7 +178,14 @@ export async function GET(req: NextRequest) {
       requestId,
     });
 
-    const body = staffProjection(visit);
+    const body = staffProjection({
+      ...visit,
+      department: {
+        id: visit.department.id,
+        name: visit.department.name,
+        building: buildingLabel(visit.department.buildings),
+      },
+    });
     const profile = await db.user.findUnique({
       where: { id: user.userId },
       select: { departmentId: true, department: { select: { name: true } } },

@@ -3,11 +3,15 @@
 import { useActionState } from "react";
 import { Card, CardHeader, Input, Button } from "@/components/ui";
 import { DepartmentPhotoField } from "@/components/department-photo-field";
+import {
+  DepartmentBuildingPicker,
+  type BuildingOption,
+} from "@/components/department-building-picker";
 import { createDepartmentAction, type DepartmentActionState } from "@/lib/actions/departments";
 import { ArrowLeft, CheckCircle } from "lucide-react";
 import Link from "next/link";
 
-export default function NewDepartmentPage() {
+export default function NewDepartmentPage({ buildings }: { buildings: BuildingOption[] }) {
   const [state, formAction, pending] = useActionState<DepartmentActionState, FormData>(
     createDepartmentAction,
     { success: false, message: "" }
@@ -60,10 +64,7 @@ export default function NewDepartmentPage() {
             <Input name="name" required placeholder="e.g. Computer Science" />
           </div>
 
-          <div>
-            <label className="label">Building (Optional)</label>
-            <Input name="building" placeholder="e.g. Tech Building" />
-          </div>
+          <DepartmentBuildingPicker buildings={buildings} />
 
           <div>
             <label className="label">Closing time (Optional)</label>

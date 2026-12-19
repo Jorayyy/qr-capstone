@@ -152,7 +152,6 @@ async function seed(prisma: PrismaClient): Promise<Seed> {
   const department = await prisma.department.create({
     data: {
       name: `E2E Queue ${stamp}`,
-      building: "Test Building",
       isActive: true,
       officeOpen: true,
       headInOffice: true,

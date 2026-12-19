@@ -53,7 +53,9 @@ async function guard(
 function readDepartmentForm(formData: FormData) {
   return departmentSchema.safeParse({
     name: formString(formData, "name"),
-    building: formString(formData, "building"),
+    buildingIds: formData
+      .getAll("buildingIds")
+      .map((value) => (typeof value === "string" ? value : "")),
     contactPerson: formString(formData, "contactPerson"),
     contactEmail: formString(formData, "contactEmail"),
     photoPaths: formData
@@ -61,6 +63,12 @@ function readDepartmentForm(formData: FormData) {
       .map((value) => (typeof value === "string" ? value : "")),
     closingTime: formString(formData, "closingTime"),
   });
+}
+
+async function buildingsExist(ids: string[]): Promise<boolean> {
+  if (ids.length === 0) return true;
+  const count = await db.building.count({ where: { id: { in: ids } } });
+  return count === ids.length;
 }
 
 export async function createDepartmentAction(
@@ -78,7 +86,7 @@ export async function createDepartmentAction(
     };
   }
 
-  const { closingTime, photoPaths, ...fields } = parsed.data;
+  const { closingTime, photoPaths, buildingIds, ...fields } = parsed.data;
   const closingMinute = closingTime ? parseClosingTime(closingTime) : null;
   if (closingTime && closingMinute === null) {
     return { success: false, message: "Enter a valid closing time." };
@@ -89,6 +97,9 @@ export async function createDepartmentAction(
     if (existing) {
       return { success: false, message: "A department with this name already exists." };
     }
+    if (!(await buildingsExist(buildingIds))) {
+      return { success: false, message: "One of the selected buildings no longer exists." };
+    }
 
     const department = await db.department.create({
       data: {
@@ -97,6 +108,9 @@ export async function createDepartmentAction(
         closingMinute,
         photos: {
           create: photoPaths.map((path, position) => ({ path, position })),
+        },
+        buildings: {
+          create: buildingIds.map((buildingId) => ({ buildingId })),
         },
       },
     });
@@ -149,7 +163,7 @@ export async function updateDepartmentAction(
     };
   }
 
-  const { closingTime, photoPaths, ...fields } = parsed.data;
+  const { closingTime, photoPaths, buildingIds, ...fields } = parsed.data;
   const closingMinute = closingTime ? parseClosingTime(closingTime) : null;
   if (closingTime && closingMinute === null) {
     return { success: false, message: "Enter a valid closing time." };
@@ -165,6 +179,9 @@ export async function updateDepartmentAction(
     if (duplicate) {
       return { success: false, message: "A department with this name already exists." };
     }
+    if (!(await buildingsExist(buildingIds))) {
+      return { success: false, message: "One of the selected buildings no longer exists." };
+    }
 
     await db.department.update({
       where: { id: departmentId.data },
@@ -175,6 +192,10 @@ export async function updateDepartmentAction(
         photos: {
           deleteMany: {},
           create: photoPaths.map((path, position) => ({ path, position })),
+        },
+        buildings: {
+          deleteMany: {},
+          create: buildingIds.map((buildingId) => ({ buildingId })),
         },
       },
     });

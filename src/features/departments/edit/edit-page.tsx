@@ -12,11 +12,20 @@ export default async function EditDepartmentPage({
 
   await requirePermission("department:manage");
 
-  const department = await db.department.findUnique({
-    where: { id },
-    include: { photos: { orderBy: { position: "asc" }, select: { path: true } } },
-  });
+  const [department, buildings] = await Promise.all([
+    db.department.findUnique({
+      where: { id },
+      include: {
+        photos: { orderBy: { position: "asc" }, select: { path: true } },
+        buildings: { select: { buildingId: true } },
+      },
+    }),
+    db.building.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
   if (!department) notFound();
 
-  return <EditDepartmentForm department={department} />;
+  return <EditDepartmentForm department={department} buildings={buildings} />;
 }
