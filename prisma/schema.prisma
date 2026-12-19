@@ -193,6 +193,7 @@ model Department {
 model Building {
   id          String               @id @default(uuid())
   name        String               @unique
+  nameKey     String               @unique
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
   departments DepartmentBuilding[]

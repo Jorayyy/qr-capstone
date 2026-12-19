@@ -13,7 +13,7 @@ import {
 } from "@/lib/registration";
 import { buildingSchema, departmentSchema, publicRegistrationSchema } from "@/lib/validation";
 import { departmentPhotoSrc } from "@/lib/photos";
-import { buildingLabel } from "@/lib/buildings";
+import { buildingLabel, buildingNameKey } from "@/lib/buildings";
 
 describe("formatReference", () => {
   it("pads the sequence to five digits", () => {
@@ -583,6 +583,11 @@ describe("buildingSchema and labels", () => {
     expect(buildingSchema.safeParse({ name: " Tech Building " }).success).toBe(true);
     expect(buildingSchema.safeParse({ name: "" }).success).toBe(false);
     expect(buildingSchema.safeParse({ name: "Tech Building", code: "TB" }).success).toBe(false);
+  });
+
+  it("keys building names case-insensitively", () => {
+    expect(buildingNameKey(" Engineering Building ")).toBe("engineering building");
+    expect(buildingNameKey("ENGINEERING BUILDING")).toBe("engineering building");
   });
 
   it("joins department building names in a stable order", () => {

@@ -7,6 +7,7 @@ import { recordAudit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
 import { buildingSchema, formString, uuidSchema } from "@/lib/validation";
 import { revalidatePortals } from "@/lib/revalidate";
+import { buildingNameKey } from "@/lib/buildings";
 
 export type BuildingActionState = {
   success: boolean;
@@ -64,10 +65,14 @@ export async function createBuildingAction(
   }
 
   try {
-    const existing = await db.building.findFirst({ where: { name: parsed.data.name } });
+    const existing = await db.building.findUnique({
+      where: { nameKey: buildingNameKey(parsed.data.name) },
+    });
     if (existing) return { success: false, message: "A building with this name already exists." };
 
-    const building = await db.building.create({ data: { name: parsed.data.name } });
+    const building = await db.building.create({
+      data: { name: parsed.data.name, nameKey: buildingNameKey(parsed.data.name) },
+    });
 
     await recordAudit({
       actorId: auth.user.userId,
@@ -117,14 +122,15 @@ export async function updateBuildingAction(
     const target = await db.building.findUnique({ where: { id: buildingId.data } });
     if (!target) return { success: false, message: "Building not found." };
 
+    const nameKey = buildingNameKey(parsed.data.name);
     const duplicate = await db.building.findFirst({
-      where: { name: parsed.data.name, NOT: { id: buildingId.data } },
+      where: { nameKey, NOT: { id: buildingId.data } },
     });
     if (duplicate) return { success: false, message: "A building with this name already exists." };
 
     await db.building.update({
       where: { id: buildingId.data },
-      data: { name: parsed.data.name },
+      data: { name: parsed.data.name, nameKey },
     });
 
     await recordAudit({

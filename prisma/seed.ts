@@ -77,10 +77,11 @@ async function main() {
 
   const departments: Record<string, string> = {};
   for (const d of departmentData) {
+    const nameKey = d.building.trim().toLowerCase();
     const building = await prisma.building.upsert({
-      where: { name: d.building },
+      where: { nameKey },
       update: {},
-      create: { name: d.building },
+      create: { name: d.building, nameKey },
     });
     const dept = await prisma.department.upsert({
       where: { name: d.name },

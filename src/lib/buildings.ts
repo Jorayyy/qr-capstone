@@ -1,3 +1,8 @@
+/** Case-insensitive key so "Tech Building" and "TECH BUILDING" cannot both exist. */
+export function buildingNameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
 /** Building names linked to a department, sorted for a stable display. */
 export function buildingNames(
   rows: Array<{ building: { name: string } }> | undefined
