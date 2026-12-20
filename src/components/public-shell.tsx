@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { SITE } from "@/lib/site-info";
-import { Building2, ClipboardList, Home, Mail, MapPin, Phone, ShieldCheck, MapPinned } from "lucide-react";
+import { Building2, CalendarDays, ClipboardList, Home, Mail, MapPin, Phone, ShieldCheck, MapPinned } from "lucide-react";
 
 const NAV_LINKS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/#departments", label: "Departments", icon: Building2 },
+  { href: "/availability", label: "Availability", icon: CalendarDays },
   { href: "/#map", label: "Campus Map", icon: MapPinned },
   { href: "/#guidelines", label: "Visitor Guidelines", icon: ClipboardList },
 ] as const;

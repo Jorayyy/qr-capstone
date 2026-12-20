@@ -7,10 +7,12 @@ import { recordAudit } from "@/lib/audit";
 import { can, type Permission } from "@/lib/rbac";
 import {
   campusClosingSchema,
+  closureSchema,
   departmentSchema,
   departmentStatusSchema,
   formString,
   uuidSchema,
+  weeklyClosedSchema,
 } from "@/lib/validation";
 import { revalidatePortals } from "@/lib/revalidate";
 import { CAMPUS_CLOSING_KEY, formatClosingTime, parseClosingTime } from "@/lib/closing-time";
@@ -355,6 +357,194 @@ export async function setDepartmentStatusAction(
       })
     );
     return { success: false, message: "Failed to update office status." };
+  }
+}
+
+async function ownsDepartment(user: SessionUser, departmentId: string): Promise<boolean> {
+  if (user.role === "ADMIN") return true;
+  const profile = await db.user.findUnique({
+    where: { id: user.userId },
+    select: { departmentId: true },
+  });
+  return profile?.departmentId === departmentId;
+}
+
+function revalidateAvailability(departmentId: string): void {
+  revalidatePath("/availability");
+  revalidatePath("/office/[id]", "page");
+  revalidatePath("/admin/departments");
+  revalidatePath(`/admin/departments/${departmentId}/edit`);
+  revalidatePortals();
+}
+
+export async function setWeeklyClosedAction(
+  _prev: DepartmentActionState,
+  formData: FormData
+): Promise<DepartmentActionState> {
+  const auth = await guard("department:availability", "DEPARTMENT_SCHEDULE_UPDATED");
+  if (!auth) return { success: false, message: "You are not authorized to update office availability." };
+
+  const parsed = weeklyClosedSchema.safeParse({
+    departmentId: formString(formData, "departmentId"),
+    weekdays: formData.getAll("weekdays").map((value) => Number(value)),
+  });
+  if (!parsed.success) {
+    return { success: false, message: parsed.error.issues[0]?.message ?? "Invalid weekdays." };
+  }
+  if (!(await ownsDepartment(auth.user, parsed.data.departmentId))) {
+    return { success: false, message: "You can only update your own office." };
+  }
+
+  try {
+    await db.department.update({
+      where: { id: parsed.data.departmentId },
+      data: { closedWeekdays: parsed.data.weekdays },
+    });
+    await recordAudit({
+      actorId: auth.user.userId,
+      actorEmail: auth.user.email,
+      action: "DEPARTMENT_SCHEDULE_UPDATED",
+      result: "SUCCESS",
+      targetType: "department",
+      targetId: parsed.data.departmentId,
+      ip: auth.ctx.ip,
+      userAgent: auth.ctx.userAgent,
+      requestId: auth.ctx.requestId,
+      meta: { closedWeekdays: parsed.data.weekdays },
+    });
+    revalidateAvailability(parsed.data.departmentId);
+    return { success: true, message: "Weekly schedule saved." };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "DEPARTMENT_SCHEDULE_ERROR",
+        requestId: auth.ctx.requestId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    );
+    return { success: false, message: "Failed to save the weekly schedule." };
+  }
+}
+
+export async function createClosureAction(
+  _prev: DepartmentActionState,
+  formData: FormData
+): Promise<DepartmentActionState> {
+  const auth = await guard("department:availability", "DEPARTMENT_CLOSURE_CREATED");
+  if (!auth) return { success: false, message: "You are not authorized to update office availability." };
+
+  const parsed = closureSchema.safeParse({
+    departmentId: formString(formData, "departmentId"),
+    startDate: formString(formData, "startDate"),
+    endDate: formString(formData, "endDate"),
+    type: formString(formData, "type"),
+    allDay: formData.get("allDay") === "on",
+    startTime: formString(formData, "startTime"),
+    endTime: formString(formData, "endTime"),
+  });
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.issues[0]?.message ?? "Please check the closure fields.",
+    };
+  }
+  if (!(await ownsDepartment(auth.user, parsed.data.departmentId))) {
+    return { success: false, message: "You can only update your own office." };
+  }
+
+  try {
+    const department = await db.department.findUnique({
+      where: { id: parsed.data.departmentId },
+      select: { id: true },
+    });
+    if (!department) return { success: false, message: "Department not found." };
+
+    await db.departmentClosure.create({
+      data: {
+        departmentId: parsed.data.departmentId,
+        startDate: new Date(`${parsed.data.startDate}T00:00:00.000Z`),
+        endDate: new Date(`${parsed.data.endDate}T00:00:00.000Z`),
+        type: parsed.data.type,
+        allDay: parsed.data.allDay,
+        startMinute: parsed.data.startMinute,
+        endMinute: parsed.data.endMinute,
+        createdById: auth.user.userId,
+      },
+    });
+    await recordAudit({
+      actorId: auth.user.userId,
+      actorEmail: auth.user.email,
+      action: "DEPARTMENT_CLOSURE_CREATED",
+      result: "SUCCESS",
+      targetType: "department",
+      targetId: parsed.data.departmentId,
+      ip: auth.ctx.ip,
+      userAgent: auth.ctx.userAgent,
+      requestId: auth.ctx.requestId,
+      meta: {
+        startDate: parsed.data.startDate,
+        endDate: parsed.data.endDate,
+        type: parsed.data.type,
+        allDay: parsed.data.allDay,
+      },
+    });
+    revalidateAvailability(parsed.data.departmentId);
+    return { success: true, message: "Availability entry added." };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "DEPARTMENT_CLOSURE_CREATE_ERROR",
+        requestId: auth.ctx.requestId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    );
+    return { success: false, message: "Failed to add the availability entry." };
+  }
+}
+
+export async function deleteClosureAction(closureId: string): Promise<DepartmentActionState> {
+  const auth = await guard("department:availability", "DEPARTMENT_CLOSURE_DELETED", closureId);
+  if (!auth) return { success: false, message: "You are not authorized to update office availability." };
+
+  const parsed = uuidSchema.safeParse(closureId);
+  if (!parsed.success) return { success: false, message: "Invalid entry." };
+
+  try {
+    const closure = await db.departmentClosure.findUnique({
+      where: { id: parsed.data },
+      select: { id: true, departmentId: true },
+    });
+    if (!closure) return { success: false, message: "Entry not found." };
+    if (!(await ownsDepartment(auth.user, closure.departmentId))) {
+      return { success: false, message: "You can only update your own office." };
+    }
+
+    await db.departmentClosure.delete({ where: { id: closure.id } });
+    await recordAudit({
+      actorId: auth.user.userId,
+      actorEmail: auth.user.email,
+      action: "DEPARTMENT_CLOSURE_DELETED",
+      result: "SUCCESS",
+      targetType: "department",
+      targetId: closure.departmentId,
+      ip: auth.ctx.ip,
+      userAgent: auth.ctx.userAgent,
+      requestId: auth.ctx.requestId,
+    });
+    revalidateAvailability(closure.departmentId);
+    return { success: true, message: "Availability entry removed." };
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "DEPARTMENT_CLOSURE_DELETE_ERROR",
+        requestId: auth.ctx.requestId,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    );
+    return { success: false, message: "Failed to remove the availability entry." };
   }
 }
 

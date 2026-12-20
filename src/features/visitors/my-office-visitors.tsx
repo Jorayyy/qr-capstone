@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { Avatar, Badge, Card, CardHeader, EmptyState, Metric } from "@/components/ui";
 import { manilaMidnight, manilaParts, PH_TZ } from "@/lib/ph-time";
 import { buildingLabel } from "@/lib/buildings";
-import { Building2 } from "lucide-react";
+import { availabilityForDate, manilaIso } from "@/lib/department-availability";
+import { Building2, CalendarX } from "lucide-react";
 
 function expectedLabel(expectedArrival: Date | null, method: string): string {
   if (!expectedArrival) return "—";
@@ -34,12 +35,20 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
   const start = manilaMidnight(now.year, now.month, now.day);
   const end = manilaMidnight(now.year, now.month, now.day + 1);
 
+  const todayIso = manilaIso(new Date());
+  const todayUtc = new Date(`${todayIso}T00:00:00.000Z`);
+
   const [department, visits] = await Promise.all([
     db.department.findUnique({
       where: { id: departmentId },
       select: {
         name: true,
+        closedWeekdays: true,
         buildings: { select: { building: { select: { name: true } } } },
+        closures: {
+          where: { startDate: { lte: todayUtc }, endDate: { gte: todayUtc } },
+          select: { startDate: true, endDate: true, type: true, allDay: true, startMinute: true, endMinute: true },
+        },
       },
     }),
     db.visit.findMany({
@@ -96,6 +105,12 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
   const completed = visits.filter((visit) => visit.status === "CHECKED_OUT").length;
   const officeName = department?.name ?? "My office";
   const officeBuilding = buildingLabel(department?.buildings);
+  const todayAvailability = department
+    ? availabilityForDate(
+        { closedWeekdays: department.closedWeekdays, closures: department.closures },
+        todayIso
+      )
+    : null;
   const todayLabel = new Date().toLocaleDateString("en-PH", {
     timeZone: PH_TZ,
     weekday: "long",
@@ -109,6 +124,18 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
         title="My Office Visitors"
         subtitle={`${officeName}${officeBuilding ? ` · ${officeBuilding}` : ""} · ${todayLabel}`}
       />
+
+      {department && todayAvailability && todayAvailability.status !== "AVAILABLE" ? (
+        <div className="flex items-start gap-2.5 border-b border-[var(--warning)]/25 bg-[var(--warning-soft)] px-5 py-3 text-sm text-[var(--warning-strong)]">
+          <CalendarX className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            <strong className="font-semibold">{officeName} is marked {todayAvailability.label.toLowerCase()} today.</strong>{" "}
+            {pending > 0
+              ? `${pending} expected visit${pending === 1 ? "" : "s"} fall on this day — contact the visitor or reschedule.`
+              : "No expected visits today."}
+          </p>
+        </div>
+      ) : null}
 
       <div className="flex flex-col divide-y divide-[var(--border)] border-b border-[var(--border)] sm:flex-row sm:divide-x sm:divide-y-0">
         <Metric

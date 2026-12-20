@@ -5,6 +5,7 @@ import { PageHeader, Button, Card, CardHeader, EmptyState } from "@/components/u
 import { MyOfficeVisitors } from "@/features/visitors/my-office-visitors";
 import { OfficeQueue } from "@/features/visitors/office-queue";
 import { OfficeStatusControl } from "@/features/departments/status-control";
+import { AvailabilityManager } from "@/features/departments/availability-manager";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { AutoCheckoutNotice } from "@/components/auto-checkout-notice";
 import { autoCheckOutOverdueVisits } from "@/lib/auto-checkout";
@@ -29,6 +30,19 @@ export default async function StaffDashboardPage() {
           headInOffice: true,
           statusUpdatedAt: true,
           statusUpdatedBy: true,
+          closedWeekdays: true,
+          closures: {
+            orderBy: { startDate: "asc" },
+            select: {
+              id: true,
+              startDate: true,
+              endDate: true,
+              type: true,
+              allDay: true,
+              startMinute: true,
+              endMinute: true,
+            },
+          },
         },
       },
     },
@@ -105,6 +119,22 @@ export default async function StaffDashboardPage() {
           />
         </Card>
       )}
+
+      {department ? (
+        <AvailabilityManager
+          departmentId={department.id}
+          closedWeekdays={department.closedWeekdays}
+          closures={department.closures.map((closure) => ({
+            id: closure.id,
+            startDate: closure.startDate.toISOString().slice(0, 10),
+            endDate: closure.endDate.toISOString().slice(0, 10),
+            type: closure.type,
+            allDay: closure.allDay,
+            startMinute: closure.startMinute,
+            endMinute: closure.endMinute,
+          }))}
+        />
+      ) : null}
 
       {departmentId ? <OfficeQueue departmentId={departmentId} /> : null}
 

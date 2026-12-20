@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   "visit:revoke-qr": ["ADMIN", "SECURITY"],
   "department:read": ["ADMIN", "STAFF", "SECURITY", "RECEPTIONIST"],
   "department:status": ["ADMIN", "STAFF", "RECEPTIONIST"],
+  "department:availability": ["ADMIN", "STAFF", "RECEPTIONIST"],
   "department:manage": ["ADMIN"],
   "notice:manage": ["ADMIN"],
   "users:manage": ["ADMIN"],

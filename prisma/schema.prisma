@@ -178,6 +178,7 @@ model Department {
   closingMinute   Int?
   statusUpdatedAt DateTime?
   statusUpdatedBy String?
+  closedWeekdays  Int[]     @default([])
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -186,8 +187,32 @@ model Department {
   users      User[]
   photos     DepartmentPhoto[]
   buildings  DepartmentBuilding[]
+  closures   DepartmentClosure[]
 
   @@map("departments")
+}
+
+enum ClosureType {
+  CLOSED
+  ON_LEAVE
+}
+
+model DepartmentClosure {
+  id           String      @id @default(uuid())
+  departmentId String
+  startDate    DateTime    @db.Date
+  endDate      DateTime    @db.Date
+  type         ClosureType @default(CLOSED)
+  allDay       Boolean     @default(true)
+  startMinute  Int?
+  endMinute    Int?
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  department   Department  @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@index([departmentId, startDate])
+  @@map("department_closures")
 }
 
 model Building {

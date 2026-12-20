@@ -23,6 +23,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Building2,
+  CalendarDays,
   CheckCircle2,
   DoorClosed,
   Landmark,
@@ -119,6 +120,13 @@ export default async function Home() {
               >
                 <QrCode className="h-4 w-4" />
                 I have a pass
+              </Link>
+              <Link
+                href="/availability"
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+              >
+                <CalendarDays className="h-4 w-4" />
+                Check office availability
               </Link>
             </div>
             <dl className="mt-8 grid max-w-xl gap-3 border-t border-white/20 pt-5 text-sm text-white/80 sm:grid-cols-3">
@@ -249,7 +257,11 @@ export default async function Home() {
               <h2 className={H2}>Departments &amp; offices</h2>
               <p className="mt-3 text-base leading-relaxed text-[var(--muted)]">
                 Browse all colleges, academic departments, and administrative offices, listed A–Z
-                by name. Status is updated by each office.
+                by name. Status is updated by each office.{" "}
+                <Link href="/availability" className="font-semibold text-[var(--brand)] hover:underline">
+                  Check the availability calendar before you visit
+                </Link>
+                .
               </p>
             </div>
             <p className="text-sm text-[var(--muted)]">Ask the Front Desk for directions.</p>

@@ -268,6 +268,62 @@ export const departmentStatusSchema = z
   })
   .strict();
 
+export const CLOSURE_TYPES = ["CLOSED", "ON_LEAVE"] as const;
+
+function clockMinute(value: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+export const closureSchema = z
+  .object({
+    departmentId: z.string().uuid("Invalid department."),
+    startDate: isoDate,
+    endDate: isoDate,
+    type: z.enum(CLOSURE_TYPES),
+    allDay: z.boolean(),
+    startTime: z.string().trim().max(5).optional().default(""),
+    endTime: z.string().trim().max(5).optional().default(""),
+  })
+  .strict()
+  .refine((value) => value.endDate >= value.startDate, {
+    message: "End date must be on or after the start date.",
+    path: ["endDate"],
+  })
+  .superRefine((value, ctx) => {
+    if (value.allDay) return;
+    const start = clockMinute(value.startTime);
+    const end = clockMinute(value.endTime);
+    if (start === null) {
+      ctx.addIssue({ code: "custom", message: "Enter a valid start time.", path: ["startTime"] });
+    }
+    if (end === null) {
+      ctx.addIssue({ code: "custom", message: "Enter a valid end time.", path: ["endTime"] });
+    }
+    if (start !== null && end !== null && start >= end) {
+      ctx.addIssue({ code: "custom", message: "End time must be after the start time.", path: ["endTime"] });
+    }
+  })
+  .transform((value) => ({
+    departmentId: value.departmentId,
+    startDate: value.startDate,
+    endDate: value.endDate,
+    type: value.type,
+    allDay: value.allDay,
+    startMinute: value.allDay ? null : clockMinute(value.startTime),
+    endMinute: value.allDay ? null : clockMinute(value.endTime),
+  }));
+
+export const weeklyClosedSchema = z
+  .object({
+    departmentId: z.string().uuid("Invalid department."),
+    weekdays: z
+      .array(z.number().int().min(0).max(6))
+      .max(7)
+      .transform((days) => [...new Set(days)].sort()),
+  })
+  .strict();
+
 export const uuidSchema = z.string().uuid();
 
 export const qrLookupSchema = z
