@@ -9,6 +9,7 @@ import { PublicShell, ACCENT_BUTTON } from "@/components/public-shell";
 import CampusMap from "@/components/campus-map";
 import { NoticeTicker } from "@/components/notice-ticker";
 import { DepartmentPhotoCarousel } from "@/components/department-photo-carousel";
+import { CampusClock } from "@/components/campus-clock";
 import { departmentPhotoPaths } from "@/lib/photos";
 import { buildingLabel } from "@/lib/buildings";
 import { getCampusClosingMinute } from "@/lib/auto-checkout";
@@ -113,6 +114,9 @@ export default async function Home() {
               offices are open, find your destination on the campus map, and review visitor
               guidelines before you arrive.
             </p>
+            <div className="mt-6">
+              <CampusClock />
+            </div>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/register" className={ACCENT_BUTTON}>
                 Register as visitor
