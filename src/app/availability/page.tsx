@@ -18,11 +18,12 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
-  CheckCircle2,
+  CalendarOff,
   Clock,
-  MinusCircle,
-  UserMinus,
-  XCircle,
+  Clock3,
+  DoorClosed,
+  DoorOpen,
+  Minus,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -45,11 +46,11 @@ const CELL_TONES = {
 } as const;
 
 const STATUS_ICONS = {
-  AVAILABLE: CheckCircle2,
-  CLOSED: XCircle,
-  ON_LEAVE: UserMinus,
-  PARTIAL: Clock,
-  WEEKEND: MinusCircle,
+  AVAILABLE: DoorOpen,
+  CLOSED: DoorClosed,
+  ON_LEAVE: CalendarOff,
+  PARTIAL: Clock3,
+  WEEKEND: Minus,
 } as const;
 
 const LEGEND = [
