@@ -15,6 +15,8 @@ import {
 import { manilaMidnight, manilaParts, PH_TZ } from "@/lib/ph-time";
 import { SITE } from "@/lib/site-info";
 import { uuidSchema } from "@/lib/validation";
+import { getCampusClosingMinute } from "@/lib/auto-checkout";
+import { isOfficeOpenNow } from "@/lib/closing-time";
 import {
   ArrowLeft,
   ArrowRight,
@@ -169,7 +171,11 @@ export default async function AvailabilityPage({
   });
 
   const leadingBlanks = days[0]?.weekday ?? 0;
-  const todayLiveClosed = selected?.officeOpen === false;
+  const campusClosing = await getCampusClosingMinute();
+  const openNow = selected
+    ? isOfficeOpenNow(selected.officeOpen, selected.closingMinute, campusClosing)
+    : false;
+  const todayLiveClosed = Boolean(selected) && !openNow;
 
   return (
     <PublicShell>
@@ -227,8 +233,8 @@ export default async function AvailabilityPage({
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={selected.officeOpen ? "green" : "red"}>
-                    {selected.officeOpen ? "Open now" : "Closed now"}
+                  <Badge tone={openNow ? "green" : "red"}>
+                    {openNow ? "Open now" : "Closed now"}
                   </Badge>
                   <Badge tone={selected.headInOffice ? "brand" : "amber"}>
                     {selected.headInOffice ? "Head of office in" : "Head of office out"}

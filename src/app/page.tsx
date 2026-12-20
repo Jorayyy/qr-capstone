@@ -11,6 +11,8 @@ import { NoticeTicker } from "@/components/notice-ticker";
 import { DepartmentPhotoCarousel } from "@/components/department-photo-carousel";
 import { departmentPhotoPaths } from "@/lib/photos";
 import { buildingLabel } from "@/lib/buildings";
+import { getCampusClosingMinute } from "@/lib/auto-checkout";
+import { isOfficeOpenNow } from "@/lib/closing-time";
 import {
   SITE,
   ABOUT,
@@ -51,7 +53,7 @@ export default async function Home() {
   const user = await getSession();
   if (user) redirect(portalHome(user.role));
 
-  const [departments, closedDepartments, notices] = await Promise.all([
+  const [departments, closedDepartments, notices, campusClosing] = await Promise.all([
     db.department.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -60,6 +62,7 @@ export default async function Home() {
         name: true,
         photoPath: true,
         officeOpen: true,
+        closingMinute: true,
         photos: { orderBy: { position: "asc" }, select: { path: true } },
         buildings: { select: { building: { select: { name: true } } } },
       },
@@ -74,6 +77,7 @@ export default async function Home() {
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       select: { id: true, text: true },
     }),
+    getCampusClosingMinute(),
   ]);
 
   const closedUpdatedAt = closedDepartments
@@ -276,12 +280,13 @@ export default async function Home() {
               {sortedDepartments.map((d) => {
                 const photos = departmentPhotoPaths(d);
                 const building = buildingLabel(d.buildings) ?? "Other offices";
+                const openNow = isOfficeOpenNow(d.officeOpen, d.closingMinute, campusClosing);
                 return (
                   <Link
                     key={d.id}
                     href={`/office/${d.id}`}
                     className={`group flex flex-col overflow-hidden rounded-lg border bg-[var(--surface)] transition-colors ${
-                      d.officeOpen
+                      openNow
                         ? "border-[var(--border)] hover:border-[var(--brand)]/40"
                         : "border-[var(--danger)]/30 hover:border-[var(--danger)]/60"
                     }`}
@@ -297,10 +302,10 @@ export default async function Home() {
                       )}
                       <span
                         className={`absolute left-3 top-3 inline-flex items-center rounded px-2 py-1 text-[11px] font-semibold text-white ${
-                          d.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+                          openNow ? "bg-[var(--success)]" : "bg-[var(--danger)]"
                         }`}
                       >
-                        {d.officeOpen ? "Office open" : "Office closed"}
+                        {openNow ? "Office open" : "Office closed"}
                       </span>
                       {photos.length > 1 ? (
                         <span className="absolute right-3 top-3 inline-flex items-center rounded bg-[var(--surface)]/90 px-2 py-1 text-[11px] font-semibold text-[var(--brand)]">

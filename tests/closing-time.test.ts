@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CLOSING_MINUTE,
   formatClosingTime,
+  isOfficeOpenNow,
   nextClosingAt,
   parseClosingTime,
   safeClosingMinute,
@@ -37,6 +38,23 @@ describe("safeClosingMinute", () => {
     expect(safeClosingMinute(-1)).toBe(DEFAULT_CLOSING_MINUTE);
     expect(safeClosingMinute(1440)).toBe(DEFAULT_CLOSING_MINUTE);
     expect(safeClosingMinute(1020)).toBe(1020);
+  });
+});
+
+describe("isOfficeOpenNow", () => {
+  it("treats offices after closing time as closed even when flagged open", () => {
+    // 21:00 Manila, closing 19:00
+    expect(isOfficeOpenNow(true, null, 1140, at("2026-11-19T13:00:00Z"))).toBe(false);
+    // 18:59 Manila, closing 19:00
+    expect(isOfficeOpenNow(true, null, 1140, at("2026-11-19T10:59:00Z"))).toBe(true);
+    // 19:00 Manila exactly
+    expect(isOfficeOpenNow(true, null, 1140, at("2026-11-19T11:00:00Z"))).toBe(false);
+  });
+
+  it("honors the department closing override and the manual closed flag", () => {
+    // 17:00 Manila, department closes 16:00, campus 19:00
+    expect(isOfficeOpenNow(true, 16 * 60, 19 * 60, at("2026-11-19T09:00:00Z"))).toBe(false);
+    expect(isOfficeOpenNow(false, 19 * 60, 19 * 60, at("2026-11-19T02:00:00Z"))).toBe(false);
   });
 });
 

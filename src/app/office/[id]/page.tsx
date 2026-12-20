@@ -9,6 +9,8 @@ import { departmentPhotoPaths } from "@/lib/photos";
 import { buildingNames } from "@/lib/buildings";
 import { buttonClass, Badge } from "@/components/ui";
 import { SITE } from "@/lib/site-info";
+import { getCampusClosingMinute } from "@/lib/auto-checkout";
+import { isOfficeOpenNow } from "@/lib/closing-time";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -26,6 +28,7 @@ async function loadDepartment(id: string) {
       buildings: { select: { building: { select: { name: true } } } },
       officeOpen: true,
       headInOffice: true,
+      closingMinute: true,
       statusUpdatedAt: true,
     },
   });
@@ -48,6 +51,8 @@ export default async function DepartmentPreviewPage({ params }: Props) {
 
   const photos = departmentPhotoPaths(department);
   const buildings = buildingNames(department.buildings);
+  const campusClosing = await getCampusClosingMinute();
+  const openNow = isOfficeOpenNow(department.officeOpen, department.closingMinute, campusClosing);
 
   return (
     <PublicShell>
@@ -77,10 +82,10 @@ export default async function DepartmentPreviewPage({ params }: Props) {
             </span>
             <span
               className={`absolute right-4 top-4 inline-flex items-center rounded px-2.5 py-1 text-xs font-semibold text-white ${
-                department.officeOpen ? "bg-[var(--success)]" : "bg-[var(--danger)]"
+                openNow ? "bg-[var(--success)]" : "bg-[var(--danger)]"
               }`}
             >
-              {department.officeOpen ? "Office open" : "Office closed"}
+              {openNow ? "Office open" : "Office closed"}
             </span>
           </div>
 
@@ -102,10 +107,10 @@ export default async function DepartmentPreviewPage({ params }: Props) {
               </Badge>
             </div>
 
-            {(!department.officeOpen || !department.headInOffice) && (
+            {(!openNow || !department.headInOffice) && (
               <p className="mt-4 rounded-lg border border-[var(--warning)]/25 bg-[var(--warning-soft)] px-4 py-3 text-sm text-[var(--warning-strong)]">
                 <strong className="font-semibold">
-                  {!department.officeOpen
+                  {!openNow
                     ? "This office is currently closed."
                     : "The head of this office is currently out."}
                 </strong>{" "}

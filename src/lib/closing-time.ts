@@ -1,4 +1,4 @@
-import { manilaMidnight, manilaParts } from "@/lib/ph-time";
+import { manilaMidnight, manilaParts, PH_OFFSET_MS } from "@/lib/ph-time";
 
 export const CAMPUS_CLOSING_KEY = "campus_closing_minute";
 export const DEFAULT_CLOSING_MINUTE = 19 * 60;
@@ -23,6 +23,19 @@ export function safeClosingMinute(value: number | null | undefined): number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 1440
     ? value
     : DEFAULT_CLOSING_MINUTE;
+}
+
+/** True when the office is flagged open and the Manila clock is still before closing. */
+export function isOfficeOpenNow(
+  officeOpen: boolean,
+  closingMinute: number | null | undefined,
+  campusMinute: number,
+  now: Date = new Date()
+): boolean {
+  if (!officeOpen) return false;
+  const shifted = new Date(now.getTime() + PH_OFFSET_MS);
+  const minuteOfDay = shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+  return minuteOfDay < safeClosingMinute(closingMinute ?? campusMinute);
 }
 
 /**
