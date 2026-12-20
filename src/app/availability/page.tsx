@@ -20,6 +20,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  MinusCircle,
   UserMinus,
   XCircle,
 } from "lucide-react";
@@ -40,6 +41,7 @@ const CELL_TONES = {
   CLOSED: "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]",
   ON_LEAVE: "border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[var(--warning-strong)]",
   PARTIAL: "border-[var(--brand)]/30 bg-[var(--brand-soft)] text-[var(--brand)]",
+  WEEKEND: "border-dashed border-[var(--border)] bg-[var(--surface-muted)] text-[var(--muted)]",
 } as const;
 
 const STATUS_ICONS = {
@@ -47,6 +49,7 @@ const STATUS_ICONS = {
   CLOSED: XCircle,
   ON_LEAVE: UserMinus,
   PARTIAL: Clock,
+  WEEKEND: MinusCircle,
 } as const;
 
 const LEGEND = [
@@ -54,6 +57,7 @@ const LEGEND = [
   { status: "CLOSED", label: "Closed", description: "Closed all day" },
   { status: "ON_LEAVE", label: "On leave", description: "Office on leave" },
   { status: "PARTIAL", label: "Partial day", description: "Open part of the day only" },
+  { status: "WEEKEND", label: "Weekend", description: "Not a regular office day" },
 ] as const;
 
 const LEGEND_ICON_TONES = {
@@ -61,6 +65,7 @@ const LEGEND_ICON_TONES = {
   CLOSED: "text-[var(--danger)]",
   ON_LEAVE: "text-[var(--warning)]",
   PARTIAL: "text-[var(--brand)]",
+  WEEKEND: "text-[var(--muted)]",
 } as const;
 
 function dateLabel(iso: string): string {
@@ -294,8 +299,15 @@ export default async function AvailabilityPage({
                 {days.map((day) => {
                   const isToday = day.iso === todayIso;
                   const liveClosed = isToday && todayLiveClosed && day.availability.status === "AVAILABLE";
-                  const status = liveClosed ? "CLOSED" : day.availability.status;
-                  const label = liveClosed ? "Closed now" : day.availability.label;
+                  const baseStatus = liveClosed ? "CLOSED" : day.availability.status;
+                  const isWeekend = day.weekday === 0 || day.weekday === 6;
+                  const status =
+                    isWeekend && baseStatus === "AVAILABLE" ? "WEEKEND" : baseStatus;
+                  const label = liveClosed
+                    ? "Closed now"
+                    : status === "WEEKEND"
+                      ? "Weekend"
+                      : day.availability.label;
                   const StatusIcon = STATUS_ICONS[status];
                   return (
                     <div
@@ -321,7 +333,7 @@ export default async function AvailabilityPage({
 
               <div
                 aria-label="Calendar legend"
-                className="mt-4 grid gap-2 border-t border-[var(--border)] pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4"
+                className="mt-4 grid gap-2 border-t border-[var(--border)] pt-4 text-xs sm:grid-cols-2 lg:grid-cols-5"
               >
                 {LEGEND.map((item) => {
                   const LegendIcon = STATUS_ICONS[item.status];
