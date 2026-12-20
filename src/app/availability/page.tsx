@@ -14,7 +14,15 @@ import {
 import { manilaMidnight, manilaParts, PH_TZ } from "@/lib/ph-time";
 import { SITE } from "@/lib/site-info";
 import { uuidSchema } from "@/lib/validation";
-import { ArrowLeft, ArrowRight, CalendarDays, Clock } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  UserMinus,
+  XCircle,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +40,27 @@ const CELL_TONES = {
   CLOSED: "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]",
   ON_LEAVE: "border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[var(--warning-strong)]",
   PARTIAL: "border-[var(--brand)]/30 bg-[var(--brand-soft)] text-[var(--brand)]",
+} as const;
+
+const STATUS_ICONS = {
+  AVAILABLE: CheckCircle2,
+  CLOSED: XCircle,
+  ON_LEAVE: UserMinus,
+  PARTIAL: Clock,
+} as const;
+
+const LEGEND = [
+  { status: "AVAILABLE", label: "Available", description: "Open the whole day" },
+  { status: "CLOSED", label: "Closed", description: "Closed all day" },
+  { status: "ON_LEAVE", label: "On leave", description: "Office on leave" },
+  { status: "PARTIAL", label: "Partial day", description: "Open part of the day only" },
+] as const;
+
+const LEGEND_ICON_TONES = {
+  AVAILABLE: "text-[var(--success)]",
+  CLOSED: "text-[var(--danger)]",
+  ON_LEAVE: "text-[var(--warning)]",
+  PARTIAL: "text-[var(--brand)]",
 } as const;
 
 function dateLabel(iso: string): string {
@@ -267,14 +296,21 @@ export default async function AvailabilityPage({
                   const liveClosed = isToday && todayLiveClosed && day.availability.status === "AVAILABLE";
                   const status = liveClosed ? "CLOSED" : day.availability.status;
                   const label = liveClosed ? "Closed now" : day.availability.label;
+                  const StatusIcon = STATUS_ICONS[status];
                   return (
                     <div
                       key={day.iso}
-                      className={`flex min-h-16 flex-col justify-between rounded-md border p-1.5 sm:p-2 ${
+                      className={`relative flex min-h-16 flex-col justify-between rounded-md border p-1.5 sm:p-2 ${
                         CELL_TONES[status]
                       } ${isToday ? "ring-2 ring-[var(--brand)] ring-offset-1 ring-offset-[var(--surface)]" : ""}`}
                     >
                       <span className="text-sm font-semibold tabular-nums leading-none">{day.dayNumber}</span>
+                      <StatusIcon
+                        aria-hidden
+                        className={`absolute right-1.5 top-1.5 h-3.5 w-3.5 ${
+                          status === "AVAILABLE" ? "text-[var(--success)]" : ""
+                        }`}
+                      />
                       {status !== "AVAILABLE" && (
                         <span className="text-[10px] font-semibold leading-tight sm:text-[11px]">{label}</span>
                       )}
@@ -283,23 +319,30 @@ export default async function AvailabilityPage({
                 })}
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--muted)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm border border-[var(--border)] bg-[var(--surface)]" />
-                  Available
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm bg-[var(--danger-soft)] ring-1 ring-inset ring-[var(--danger)]/30" />
-                  Closed
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm bg-[var(--warning-soft)] ring-1 ring-inset ring-[var(--warning)]/30" />
-                  On leave
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm bg-[var(--brand-soft)] ring-1 ring-inset ring-[var(--brand)]/30" />
-                  Partial day
-                </span>
+              <div
+                aria-label="Calendar legend"
+                className="mt-4 grid gap-2 border-t border-[var(--border)] pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4"
+              >
+                {LEGEND.map((item) => {
+                  const LegendIcon = STATUS_ICONS[item.status];
+                  return (
+                    <div
+                      key={item.status}
+                      className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5"
+                    >
+                      <LegendIcon
+                        aria-hidden
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${LEGEND_ICON_TONES[item.status]}`}
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-[var(--foreground)]">
+                          {item.label}
+                        </span>
+                        <span className="mt-0.5 block text-[var(--muted)]">{item.description}</span>
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
