@@ -3,6 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PublicShell } from "@/components/public-shell";
 import { Badge, buttonClass } from "@/components/ui";
+import { DepartmentPicker } from "@/features/departments/department-picker";
 import { buildingLabel } from "@/lib/buildings";
 import {
   availabilityForDate,
@@ -204,25 +205,16 @@ export default async function AvailabilityPage({
           </p>
         ) : selected ? (
           <>
-            <form className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
-              <label className="min-w-64 flex-1 space-y-1 text-xs font-medium text-[var(--muted)]">
-                Office or department
-                <select name="dept" defaultValue={selected.id} className="field">
-                  {departments.map((department) => {
-                    const building = buildingLabel(department.buildings);
-                    return (
-                      <option key={department.id} value={department.id}>
-                        {department.name}
-                        {building ? ` (${building})` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-              <button type="submit" className={buttonClass("secondary")}>
-                Show availability
-              </button>
-            </form>
+            <div className="mt-6 max-w-2xl">
+              <DepartmentPicker
+                departments={departments.map((department) => ({
+                  id: department.id,
+                  name: department.name,
+                  building: buildingLabel(department.buildings),
+                }))}
+                selectedId={selected.id}
+              />
+            </div>
 
             <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
