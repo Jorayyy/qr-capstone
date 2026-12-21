@@ -198,12 +198,18 @@ enum ClosureType {
   OUT
 }
 
+enum ClosureScope {
+  HEAD
+  OFFICE
+}
+
 model DepartmentClosure {
-  id           String      @id @default(uuid())
+  id           String       @id @default(uuid())
   departmentId String
-  startDate    DateTime    @db.Date
-  endDate      DateTime    @db.Date
-  type         ClosureType @default(CLOSED)
+  startDate    DateTime     @db.Date
+  endDate      DateTime     @db.Date
+  type         ClosureType  @default(CLOSED)
+  scope        ClosureScope @default(OFFICE)
   allDay       Boolean     @default(true)
   startMinute  Int?
   endMinute    Int?

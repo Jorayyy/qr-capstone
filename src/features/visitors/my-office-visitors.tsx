@@ -47,7 +47,7 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
         buildings: { select: { building: { select: { name: true } } } },
         closures: {
           where: { startDate: { lte: todayUtc }, endDate: { gte: todayUtc } },
-          select: { startDate: true, endDate: true, type: true, allDay: true, startMinute: true, endMinute: true },
+          select: { startDate: true, endDate: true, type: true, scope: true, allDay: true, startMinute: true, endMinute: true },
         },
       },
     }),

@@ -96,6 +96,7 @@ export async function seedHeadAvailability(
     const existing = await prisma.departmentClosure.findFirst({
       where: {
         departmentId: department.id,
+        scope: "HEAD",
         type: { in: ["ON_LEAVE", "OUT"] },
         startDate: { lte: windowEnd },
         endDate: { gte: today },
@@ -105,7 +106,12 @@ export async function seedHeadAvailability(
     if (existing) continue;
 
     await prisma.departmentClosure.create({
-      data: { departmentId: department.id, ...entries[index % entries.length], createdById },
+      data: {
+        departmentId: department.id,
+        scope: "HEAD",
+        ...entries[index % entries.length],
+        createdById,
+      },
     });
     created += 1;
   }

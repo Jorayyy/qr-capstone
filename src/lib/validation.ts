@@ -269,6 +269,7 @@ export const departmentStatusSchema = z
   .strict();
 
 export const CLOSURE_TYPES = ["CLOSED", "ON_LEAVE", "OUT"] as const;
+export const CLOSURE_SCOPES = ["HEAD", "OFFICE"] as const;
 
 function clockMinute(value: string): number | null {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
@@ -281,6 +282,7 @@ export const closureSchema = z
     startDate: isoDate,
     endDate: isoDate,
     type: z.enum(CLOSURE_TYPES),
+    scope: z.enum(CLOSURE_SCOPES),
     allDay: z.boolean(),
     startTime: z.string().trim().max(5).optional().default(""),
     endTime: z.string().trim().max(5).optional().default(""),
@@ -289,6 +291,10 @@ export const closureSchema = z
   .refine((value) => value.endDate >= value.startDate, {
     message: "End date must be on or after the start date.",
     path: ["endDate"],
+  })
+  .refine((value) => !(value.scope === "HEAD" && value.type === "CLOSED"), {
+    message: "Head availability only supports on leave or out of office.",
+    path: ["type"],
   })
   .superRefine((value, ctx) => {
     if (value.allDay) return;
@@ -309,6 +315,7 @@ export const closureSchema = z
     startDate: value.startDate,
     endDate: value.endDate,
     type: value.type,
+    scope: value.scope,
     allDay: value.allDay,
     startMinute: value.allDay ? null : clockMinute(value.startTime),
     endMinute: value.allDay ? null : clockMinute(value.endTime),

@@ -136,6 +136,7 @@ export default async function AvailabilityPage({
     ? await db.departmentClosure.findMany({
         where: {
           departmentId: selected.id,
+          scope: "HEAD",
           type: { in: ["ON_LEAVE", "OUT"] },
           startDate: { lte: windowEnd },
           endDate: { gte: windowStart },
@@ -146,6 +147,7 @@ export default async function AvailabilityPage({
           startDate: true,
           endDate: true,
           type: true,
+          scope: true,
           allDay: true,
           startMinute: true,
           endMinute: true,

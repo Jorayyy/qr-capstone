@@ -16,6 +16,7 @@ export type ClosureRow = {
   startDate: string;
   endDate: string;
   type: "CLOSED" | "ON_LEAVE" | "OUT";
+  scope: "HEAD" | "OFFICE";
   allDay: boolean;
   startMinute: number | null;
   endMinute: number | null;
@@ -71,7 +72,7 @@ function ClosureForm({
   return (
     <form ref={formRef} action={action} className="space-y-3">
       <input type="hidden" name="departmentId" value={departmentId} />
-      {mode === "office" && <input type="hidden" name="type" value="CLOSED" />}
+      <input type="hidden" name="scope" value={mode === "head" ? "HEAD" : "OFFICE"} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1 text-xs font-medium text-[var(--muted)]">
           Start date
@@ -81,22 +82,21 @@ function ClosureForm({
           End date
           <Input type="date" name="endDate" required />
         </label>
-        {mode === "head" ? (
-          <label className="space-y-1 text-xs font-medium text-[var(--muted)]">
-            Type
+        <label className="space-y-1 text-xs font-medium text-[var(--muted)]">
+          Type
+          {mode === "head" ? (
             <Select name="type" defaultValue="ON_LEAVE">
               <option value="ON_LEAVE">On leave</option>
               <option value="OUT">Out of office</option>
             </Select>
-          </label>
-        ) : (
-          <div className="space-y-1 text-xs font-medium text-[var(--muted)]">
-            Type
-            <div className="flex min-h-10 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-medium text-[var(--muted)]">
-              Office closed
-            </div>
-          </div>
-        )}
+          ) : (
+            <Select name="type" defaultValue="CLOSED">
+              <option value="CLOSED">Office closed</option>
+              <option value="ON_LEAVE">On leave</option>
+              <option value="OUT">Out of office</option>
+            </Select>
+          )}
+        </label>
         <div className="space-y-1 text-xs font-medium text-[var(--muted)]">
           Time
           <label className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-foreground">
@@ -210,8 +210,8 @@ export function AvailabilityManager({
   );
   const [pendingDelete, startDelete] = useTransition();
 
-  const headClosures = closures.filter((row) => row.type !== "CLOSED");
-  const officeClosures = closures.filter((row) => row.type === "CLOSED");
+  const headClosures = closures.filter((row) => row.scope === "HEAD");
+  const officeClosures = closures.filter((row) => row.scope === "OFFICE");
 
   function remove(id: string) {
     startDelete(async () => {
@@ -306,12 +306,12 @@ export function AvailabilityManager({
           </form>
 
           <div className="border-t border-[var(--border)] pt-5">
-            <p className="mb-3 text-sm font-semibold">Add office closure</p>
+            <p className="mb-3 text-sm font-semibold">Add office closure or absence</p>
             <ClosureForm departmentId={departmentId} mode="office" />
           </div>
 
           <div className="border-t border-[var(--border)] pt-5">
-            <p className="mb-3 text-sm font-semibold">Scheduled office closures</p>
+            <p className="mb-3 text-sm font-semibold">Scheduled office closures &amp; absences</p>
             <ClosureList
               rows={officeClosures}
               empty="No office closures scheduled."

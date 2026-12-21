@@ -442,6 +442,7 @@ export async function createClosureAction(
     startDate: formString(formData, "startDate"),
     endDate: formString(formData, "endDate"),
     type: formString(formData, "type"),
+    scope: formString(formData, "scope"),
     allDay: formData.get("allDay") === "on",
     startTime: formString(formData, "startTime"),
     endTime: formString(formData, "endTime"),
@@ -469,6 +470,7 @@ export async function createClosureAction(
         startDate: new Date(`${parsed.data.startDate}T00:00:00.000Z`),
         endDate: new Date(`${parsed.data.endDate}T00:00:00.000Z`),
         type: parsed.data.type,
+        scope: parsed.data.scope,
         allDay: parsed.data.allDay,
         startMinute: parsed.data.startMinute,
         endMinute: parsed.data.endMinute,
@@ -489,6 +491,7 @@ export async function createClosureAction(
         startDate: parsed.data.startDate,
         endDate: parsed.data.endDate,
         type: parsed.data.type,
+        scope: parsed.data.scope,
         allDay: parsed.data.allDay,
       },
     });

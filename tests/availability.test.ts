@@ -13,6 +13,7 @@ function closure(overrides: Partial<AvailabilityClosure> = {}): AvailabilityClos
     startDate: new Date("2026-12-22T00:00:00.000Z"),
     endDate: new Date("2026-12-24T00:00:00.000Z"),
     type: "CLOSED",
+    scope: "HEAD",
     allDay: true,
     startMinute: null,
     endMinute: null,
@@ -80,6 +81,12 @@ describe("headAvailabilityForDate", () => {
     });
   });
 
+  it("ignores internal office-scoped leave entries", () => {
+    expect(
+      headAvailabilityForDate([closure({ type: "ON_LEAVE", scope: "OFFICE" })], "2026-12-23")
+    ).toEqual({ status: "AVAILABLE", label: "Available" });
+  });
+
   it("reports all-day leave and out-of-office entries", () => {
     expect(
       headAvailabilityForDate([closure({ type: "ON_LEAVE" })], "2026-12-23")
@@ -114,6 +121,7 @@ describe("closureSchema", () => {
     startDate: "2026-12-22",
     endDate: "2026-12-24",
     type: "CLOSED",
+    scope: "OFFICE",
     allDay: true,
     startTime: "",
     endTime: "",
@@ -127,6 +135,13 @@ describe("closureSchema", () => {
 
   it("accepts the out-of-office type", () => {
     expect(closureSchema.safeParse({ ...base, type: "OUT" }).success).toBe(true);
+    expect(
+      closureSchema.safeParse({ ...base, type: "OUT", scope: "HEAD" }).success
+    ).toBe(true);
+  });
+
+  it("rejects office-closed entries scoped to the head", () => {
+    expect(closureSchema.safeParse({ ...base, type: "CLOSED", scope: "HEAD" }).success).toBe(false);
   });
 
   it("rejects reversed dates and invalid partial windows", () => {

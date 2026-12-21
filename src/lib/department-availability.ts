@@ -1,11 +1,13 @@
 import { manilaParts } from "@/lib/ph-time";
 
 export type ClosureKind = "CLOSED" | "ON_LEAVE" | "OUT";
+export type ClosureScopeKind = "HEAD" | "OFFICE";
 
 export type AvailabilityClosure = {
   startDate: Date;
   endDate: Date;
   type: ClosureKind;
+  scope: ClosureScopeKind;
   allDay: boolean;
   startMinute: number | null;
   endMinute: number | null;
@@ -84,13 +86,14 @@ export function availabilityForDate(rule: AvailabilityRule, iso: string): DayAva
   return { status: "AVAILABLE", label: LABELS.AVAILABLE };
 }
 
-/** Head-of-office schedule: only ON_LEAVE and OUT entries count; office closures are ignored. */
+/** Head-of-office schedule: only public HEAD-scoped ON_LEAVE and OUT entries count. */
 export function headAvailabilityForDate(
   closures: AvailabilityClosure[],
   iso: string
 ): HeadDayAvailability {
   const matching = closures.filter(
     (closure) =>
+      closure.scope === "HEAD" &&
       (closure.type === "ON_LEAVE" || closure.type === "OUT") &&
       storedIso(closure.startDate) <= iso &&
       iso <= storedIso(closure.endDate)
