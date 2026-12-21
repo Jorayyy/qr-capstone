@@ -1,6 +1,6 @@
 import type { PrismaClient } from "../src/generated/prisma/client";
 
-type SampleDepartment = { id: string };
+type SampleDepartment = { id: string; contactPerson: string | null };
 
 const DAY_MS = 86_400_000;
 
@@ -92,6 +92,7 @@ export async function seedHeadAvailability(
   let created = 0;
 
   for (const [index, department] of departments.entries()) {
+    if (!department.contactPerson?.trim()) continue;
     const existing = await prisma.departmentClosure.findFirst({
       where: {
         departmentId: department.id,

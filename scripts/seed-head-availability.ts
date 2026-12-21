@@ -17,7 +17,7 @@ async function main() {
     where: { isActive: true },
     orderBy: { name: "asc" },
     take: 5,
-    select: { id: true, name: true },
+    select: { id: true, name: true, contactPerson: true },
   });
   const created = await seedHeadAvailability(prisma, departments);
   console.log(

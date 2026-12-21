@@ -99,7 +99,7 @@ async function main() {
 
   const sampleHeadEntries = await seedHeadAvailability(
     prisma,
-    Object.values(departments).map((id) => ({ id })),
+    Object.values(departments).map((id) => ({ id, contactPerson: null })),
     admin.id
   );
   console.log(`✓ Sample head availability (${sampleHeadEntries} entries added)`);
