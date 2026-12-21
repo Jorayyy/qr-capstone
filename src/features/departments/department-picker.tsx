@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Check, ChevronDown, Search, User } from "lucide-react";
+import { Check, ChevronDown, Search, User } from "lucide-react";
 import { cx } from "@/components/ui";
 
 export type DepartmentOption = {
@@ -78,17 +78,10 @@ export function DepartmentPicker({
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{selected.name}</span>
-          {selected.head ? (
-            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
-              <User className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{selected.head}</span>
-            </span>
-          ) : selected.building ? (
-            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
-              <Building2 className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{selected.building}</span>
-            </span>
-          ) : null}
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
+            <User className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{selected.head ?? "No contact person set"}</span>
+          </span>
         </span>
         <ChevronDown
           className={cx(
@@ -133,16 +126,10 @@ export function DepartmentPicker({
                         <span className={cx("block truncate text-sm", isSelected ? "font-semibold text-[var(--brand)]" : "font-medium")}>
                           {department.name}
                         </span>
-                        {department.head ? (
-                          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-[var(--muted)]">
-                            <User className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{department.head}</span>
-                          </span>
-                        ) : department.building ? (
-                          <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">
-                            {department.building}
-                          </span>
-                        ) : null}
+                        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-[var(--muted)]">
+                          <User className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{department.head ?? "No contact person set"}</span>
+                        </span>
                       </span>
                       {isSelected && <Check className="h-4 w-4 shrink-0 text-[var(--brand)]" />}
                     </button>
