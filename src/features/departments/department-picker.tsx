@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Check, ChevronDown, Search } from "lucide-react";
+import { Building2, Check, ChevronDown, Search, User } from "lucide-react";
 import { cx } from "@/components/ui";
 
 export type DepartmentOption = {
   id: string;
   name: string;
   building: string | null;
+  head: string | null;
 };
 
 export function DepartmentPicker({
@@ -31,6 +32,7 @@ export function DepartmentPicker({
     return departments.filter(
       (department) =>
         department.name.toLowerCase().includes(q) ||
+        (department.head ?? "").toLowerCase().includes(q) ||
         (department.building ?? "").toLowerCase().includes(q)
     );
   }, [departments, query]);
@@ -65,7 +67,7 @@ export function DepartmentPicker({
   return (
     <div ref={rootRef} className="relative">
       <span className="mb-1.5 block text-xs font-medium text-[var(--muted)]">
-        Office or department
+        Head of office
       </span>
       <button
         type="button"
@@ -76,12 +78,17 @@ export function DepartmentPicker({
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{selected.name}</span>
-          {selected.building && (
+          {selected.head ? (
+            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
+              <User className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{selected.head}</span>
+            </span>
+          ) : selected.building ? (
             <span className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted)]">
               <Building2 className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{selected.building}</span>
             </span>
-          )}
+          ) : null}
         </span>
         <ChevronDown
           className={cx(
@@ -99,12 +106,12 @@ export function DepartmentPicker({
               ref={inputRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by office or building"
-              aria-label="Search offices"
+              placeholder="Search by office, head, or building"
+              aria-label="Search heads of office"
               className="w-full bg-transparent py-2.5 pl-9 pr-3 text-sm outline-none placeholder:text-[var(--muted)]"
             />
           </div>
-          <ul role="listbox" aria-label="Office or department" className="max-h-72 overflow-y-auto py-1">
+          <ul role="listbox" aria-label="Head of office" className="max-h-72 overflow-y-auto py-1">
             {results.length === 0 ? (
               <li className="px-3.5 py-3 text-sm text-[var(--muted)]">No offices match “{query}”.</li>
             ) : (
@@ -126,11 +133,16 @@ export function DepartmentPicker({
                         <span className={cx("block truncate text-sm", isSelected ? "font-semibold text-[var(--brand)]" : "font-medium")}>
                           {department.name}
                         </span>
-                        {department.building && (
+                        {department.head ? (
+                          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-[var(--muted)]">
+                            <User className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{department.head}</span>
+                          </span>
+                        ) : department.building ? (
                           <span className="mt-0.5 block truncate text-[11px] text-[var(--muted)]">
                             {department.building}
                           </span>
-                        )}
+                        ) : null}
                       </span>
                       {isSelected && <Check className="h-4 w-4 shrink-0 text-[var(--brand)]" />}
                     </button>

@@ -120,6 +120,7 @@ export default async function AvailabilityPage({
       name: true,
       officeOpen: true,
       headInOffice: true,
+      contactPerson: true,
       statusUpdatedAt: true,
       closingMinute: true,
       buildings: { select: { building: { select: { name: true } } } },
@@ -210,6 +211,7 @@ export default async function AvailabilityPage({
                   id: department.id,
                   name: department.name,
                   building: buildingLabel(department.buildings),
+                  head: department.contactPerson,
                 }))}
                 selectedId={selected.id}
               />
