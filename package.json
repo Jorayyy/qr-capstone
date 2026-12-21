@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "test:e2e:queue": "tsx scripts/queue-e2e.ts",
     "seed": "tsx prisma/seed.ts",
+    "seed:head-availability": "tsx scripts/seed-head-availability.ts",
     "purge": "tsx scripts/purge-retention.ts"
   },
   "dependencies": {

@@ -6,11 +6,10 @@ import { Badge, buttonClass } from "@/components/ui";
 import { DepartmentPicker } from "@/features/departments/department-picker";
 import { buildingLabel } from "@/lib/buildings";
 import {
-  availabilityForDate,
+  headAvailabilityForDate,
   isoWeekday,
   manilaIso,
   type AvailabilityClosure,
-  type AvailabilityRule,
 } from "@/lib/department-availability";
 import { manilaMidnight, manilaParts, PH_TZ } from "@/lib/ph-time";
 import { SITE } from "@/lib/site-info";
@@ -24,50 +23,49 @@ import {
   CalendarOff,
   Clock,
   Clock3,
-  DoorClosed,
   DoorOpen,
   Minus,
+  UserX,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `Office availability · ${SITE.shortName} Visitor Management`,
-  description: `Check which EVSU offices are closed or on leave over the next 60 days before visiting.`,
+  title: `Head of office availability · ${SITE.shortName} Visitor Management`,
+  description: `Check when EVSU heads of office are on leave, out of office, or available over the next 60 days before visiting.`,
 };
 
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const HORIZON_DAYS = 60;
 
 const CELL_TONES = {
   AVAILABLE: "border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)]",
-  CLOSED: "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]",
   ON_LEAVE: "border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[var(--warning-strong)]",
+  OUT: "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]",
   PARTIAL: "border-[var(--brand)]/30 bg-[var(--brand-soft)] text-[var(--brand)]",
   WEEKEND: "border-dashed border-[var(--border)] bg-[var(--surface-muted)] text-[var(--muted)]",
 } as const;
 
 const STATUS_ICONS = {
   AVAILABLE: DoorOpen,
-  CLOSED: DoorClosed,
   ON_LEAVE: CalendarOff,
+  OUT: UserX,
   PARTIAL: Clock3,
   WEEKEND: Minus,
 } as const;
 
 const LEGEND = [
-  { status: "AVAILABLE", label: "Available", description: "Open the whole day" },
-  { status: "CLOSED", label: "Closed", description: "Closed all day" },
-  { status: "ON_LEAVE", label: "On leave", description: "Office on leave" },
-  { status: "PARTIAL", label: "Partial day", description: "Open part of the day only" },
+  { status: "AVAILABLE", label: "Available", description: "Head of office available" },
+  { status: "ON_LEAVE", label: "On leave", description: "Head of office on leave" },
+  { status: "OUT", label: "Out of office", description: "Official travel, seminar, or other absence" },
+  { status: "PARTIAL", label: "Partial day", description: "Available part of the day only" },
   { status: "WEEKEND", label: "Weekend", description: "Not a regular office day" },
 ] as const;
 
 const LEGEND_ICON_TONES = {
   AVAILABLE: "text-[var(--success)]",
-  CLOSED: "text-[var(--danger)]",
   ON_LEAVE: "text-[var(--warning)]",
+  OUT: "text-[var(--danger)]",
   PARTIAL: "text-[var(--brand)]",
   WEEKEND: "text-[var(--muted)]",
 } as const;
@@ -87,9 +85,16 @@ function clockLabel(minute: number): string {
   return `${hours % 12 === 0 ? 12 : hours % 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
 }
 
-function closureLabel(closure: AvailabilityClosure, type: string): string {
-  if (closure.allDay) return type === "ON_LEAVE" ? "On leave" : "Closed";
-  return `Partial day (${clockLabel(closure.startMinute ?? 0)}–${clockLabel(closure.endMinute ?? 0)})`;
+function closureLabel(closure: AvailabilityClosure): string {
+  if (!closure.allDay) {
+    return `Partial day (${clockLabel(closure.startMinute ?? 0)}–${clockLabel(closure.endMinute ?? 0)})`;
+  }
+  return closure.type === "ON_LEAVE" ? "On leave" : "Out of office";
+}
+
+function closureTone(closure: AvailabilityClosure): "amber" | "red" | "brand" {
+  if (!closure.allDay) return "brand";
+  return closure.type === "ON_LEAVE" ? "amber" : "red";
 }
 
 export default async function AvailabilityPage({
@@ -117,7 +122,6 @@ export default async function AvailabilityPage({
       headInOffice: true,
       statusUpdatedAt: true,
       closingMinute: true,
-      closedWeekdays: true,
       buildings: { select: { building: { select: { name: true } } } },
     },
   });
@@ -131,6 +135,7 @@ export default async function AvailabilityPage({
     ? await db.departmentClosure.findMany({
         where: {
           departmentId: selected.id,
+          type: { in: ["ON_LEAVE", "OUT"] },
           startDate: { lte: windowEnd },
           endDate: { gte: windowStart },
         },
@@ -147,18 +152,6 @@ export default async function AvailabilityPage({
       })
     : [];
 
-  const rule: AvailabilityRule = {
-    closedWeekdays: selected?.closedWeekdays ?? [],
-    closures: closures.map((closure) => ({
-      startDate: closure.startDate,
-      endDate: closure.endDate,
-      type: closure.type,
-      allDay: closure.allDay,
-      startMinute: closure.startMinute,
-      endMinute: closure.endMinute,
-    })),
-  };
-
   const days = Array.from({ length: HORIZON_DAYS }, (_, index) => {
     const date = new Date(manilaMidnight(nowParts.year, nowParts.month, nowParts.day + index));
     const iso = manilaIso(date);
@@ -166,7 +159,7 @@ export default async function AvailabilityPage({
       iso,
       dayNumber: manilaParts(date).day,
       weekday: isoWeekday(iso),
-      availability: availabilityForDate(rule, iso),
+      availability: headAvailabilityForDate(closures, iso),
     };
   });
 
@@ -192,11 +185,11 @@ export default async function AvailabilityPage({
           <div>
             <h1 className="flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-[var(--brand)]">
               <CalendarDays className="h-7 w-7" />
-              Office availability
+              Head of office availability
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
-              Check which days an office is closed or on leave over the next {HORIZON_DAYS} days
-              before heading to campus.
+              Check when the head of each office is on leave, out of office, or available over the
+              next {HORIZON_DAYS} days before heading to campus.
             </p>
           </div>
           <Link href="/register" className={buttonClass("primary")}>
@@ -256,17 +249,6 @@ export default async function AvailabilityPage({
                     <dd className="font-semibold">{clockLabel(selected.closingMinute)}</dd>
                   </div>
                 )}
-                {selected.closedWeekdays.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <dt className="text-[var(--muted)]">Closed every</dt>
-                    <dd className="font-semibold">
-                      {[...selected.closedWeekdays]
-                        .sort()
-                        .map((day) => WEEKDAY_NAMES[day])
-                        .join(", ")}
-                    </dd>
-                  </div>
-                )}
               </dl>
               {todayLiveClosed && (
                 <p className="mt-4 rounded-lg border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]">
@@ -297,16 +279,12 @@ export default async function AvailabilityPage({
                 ))}
                 {days.map((day) => {
                   const isToday = day.iso === todayIso;
-                  const liveClosed = isToday && todayLiveClosed && day.availability.status === "AVAILABLE";
-                  const baseStatus = liveClosed ? "CLOSED" : day.availability.status;
                   const isWeekend = day.weekday === 0 || day.weekday === 6;
                   const status =
-                    isWeekend && baseStatus === "AVAILABLE" ? "WEEKEND" : baseStatus;
-                  const label = liveClosed
-                    ? "Closed now"
-                    : status === "WEEKEND"
-                      ? "Weekend"
-                      : day.availability.label;
+                    isWeekend && day.availability.status === "AVAILABLE"
+                      ? "WEEKEND"
+                      : day.availability.status;
+                  const label = status === "WEEKEND" ? "Weekend" : day.availability.label;
                   const StatusIcon = STATUS_ICONS[status];
                   return (
                     <div
@@ -359,7 +337,7 @@ export default async function AvailabilityPage({
 
             {closures.length > 0 && (
               <div className="mt-6 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-                <h2 className="text-base font-semibold tracking-tight">Scheduled closures &amp; leaves</h2>
+                <h2 className="text-base font-semibold tracking-tight">Scheduled leaves &amp; out-of-office</h2>
                 <ul className="mt-3 divide-y divide-[var(--border)] text-sm">
                   {closures.map((closure) => {
                     const startIso = closure.startDate.toISOString().slice(0, 10);
@@ -369,9 +347,7 @@ export default async function AvailabilityPage({
                         <span className="font-medium">
                           {startIso === endIso ? dateLabel(startIso) : `${dateLabel(startIso)} – ${dateLabel(endIso)}`}
                         </span>
-                        <Badge tone={closure.type === "ON_LEAVE" && closure.allDay ? "amber" : "red"}>
-                          {closureLabel(closure, closure.type)}
-                        </Badge>
+                        <Badge tone={closureTone(closure)}>{closureLabel(closure)}</Badge>
                       </li>
                     );
                   })}
@@ -380,8 +356,8 @@ export default async function AvailabilityPage({
             )}
 
             <p className="mt-4 text-center text-xs text-[var(--muted)]">
-              Availability is updated by each office. On closed or leave days, check with the Front
-              Desk before visiting.
+              Head availability is updated by each office. On leave or out-of-office days, check
+              with the Front Desk before visiting.
             </p>
           </>
         ) : null}

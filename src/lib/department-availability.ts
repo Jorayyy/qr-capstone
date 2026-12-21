@@ -1,6 +1,6 @@
 import { manilaParts } from "@/lib/ph-time";
 
-export type ClosureKind = "CLOSED" | "ON_LEAVE";
+export type ClosureKind = "CLOSED" | "ON_LEAVE" | "OUT";
 
 export type AvailabilityClosure = {
   startDate: Date;
@@ -16,15 +16,25 @@ export type AvailabilityRule = {
   closures: AvailabilityClosure[];
 };
 
+export type DayAvailabilityStatus = "AVAILABLE" | "CLOSED" | "ON_LEAVE" | "OUT" | "PARTIAL";
+
 export type DayAvailability = {
-  status: "AVAILABLE" | "CLOSED" | "ON_LEAVE" | "PARTIAL";
+  status: DayAvailabilityStatus;
   label: string;
 };
 
-const LABELS: Record<DayAvailability["status"], string> = {
+export type HeadAvailabilityStatus = Exclude<DayAvailabilityStatus, "CLOSED">;
+
+export type HeadDayAvailability = {
+  status: HeadAvailabilityStatus;
+  label: string;
+};
+
+const LABELS: Record<DayAvailabilityStatus, string> = {
   AVAILABLE: "Available",
   CLOSED: "Closed",
   ON_LEAVE: "On leave",
+  OUT: "Out of office",
   PARTIAL: "Partial day",
 };
 
@@ -58,6 +68,9 @@ export function availabilityForDate(rule: AvailabilityRule, iso: string): DayAva
   if (matching.some((closure) => closure.allDay && closure.type === "ON_LEAVE")) {
     return { status: "ON_LEAVE", label: LABELS.ON_LEAVE };
   }
+  if (matching.some((closure) => closure.allDay && closure.type === "OUT")) {
+    return { status: "OUT", label: LABELS.OUT };
+  }
   const partial = matching.some(
     (closure) =>
       !closure.allDay &&
@@ -66,6 +79,38 @@ export function availabilityForDate(rule: AvailabilityRule, iso: string): DayAva
       closure.startMinute < closure.endMinute
   );
   if (partial) {
+    return { status: "PARTIAL", label: LABELS.PARTIAL };
+  }
+  return { status: "AVAILABLE", label: LABELS.AVAILABLE };
+}
+
+/** Head-of-office schedule: only ON_LEAVE and OUT entries count; office closures are ignored. */
+export function headAvailabilityForDate(
+  closures: AvailabilityClosure[],
+  iso: string
+): HeadDayAvailability {
+  const matching = closures.filter(
+    (closure) =>
+      (closure.type === "ON_LEAVE" || closure.type === "OUT") &&
+      storedIso(closure.startDate) <= iso &&
+      iso <= storedIso(closure.endDate)
+  );
+
+  if (matching.some((closure) => closure.allDay && closure.type === "ON_LEAVE")) {
+    return { status: "ON_LEAVE", label: LABELS.ON_LEAVE };
+  }
+  if (matching.some((closure) => closure.allDay && closure.type === "OUT")) {
+    return { status: "OUT", label: LABELS.OUT };
+  }
+  if (
+    matching.some(
+      (closure) =>
+        !closure.allDay &&
+        closure.startMinute != null &&
+        closure.endMinute != null &&
+        closure.startMinute < closure.endMinute
+    )
+  ) {
     return { status: "PARTIAL", label: LABELS.PARTIAL };
   }
   return { status: "AVAILABLE", label: LABELS.AVAILABLE };

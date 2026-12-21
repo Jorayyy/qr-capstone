@@ -195,6 +195,7 @@ model Department {
 enum ClosureType {
   CLOSED
   ON_LEAVE
+  OUT
 }
 
 model DepartmentClosure {

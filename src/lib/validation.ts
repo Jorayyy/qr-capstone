@@ -268,7 +268,7 @@ export const departmentStatusSchema = z
   })
   .strict();
 
-export const CLOSURE_TYPES = ["CLOSED", "ON_LEAVE"] as const;
+export const CLOSURE_TYPES = ["CLOSED", "ON_LEAVE", "OUT"] as const;
 
 function clockMinute(value: string): number | null {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());

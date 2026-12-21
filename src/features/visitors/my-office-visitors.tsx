@@ -129,7 +129,11 @@ export async function MyOfficeVisitors({ departmentId }: { departmentId: string 
         <div className="flex items-start gap-2.5 border-b border-[var(--warning)]/25 bg-[var(--warning-soft)] px-5 py-3 text-sm text-[var(--warning-strong)]">
           <CalendarX className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            <strong className="font-semibold">{officeName} is marked {todayAvailability.label.toLowerCase()} today.</strong>{" "}
+            <strong className="font-semibold">
+              {todayAvailability.status === "CLOSED"
+                ? `${officeName} is marked closed today.`
+                : `The head of ${officeName} is marked ${todayAvailability.label.toLowerCase()} today.`}
+            </strong>{" "}
             {pending > 0
               ? `${pending} expected visit${pending === 1 ? "" : "s"} fall on this day — contact the visitor or reschedule.`
               : "No expected visits today."}

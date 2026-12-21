@@ -3,6 +3,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "@node-rs/argon2";
 import { createHash, randomBytes } from "crypto";
+import { seedHeadAvailability } from "./head-availability-sample";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -95,6 +96,13 @@ async function main() {
   }
 
   console.log("✓ Departments created");
+
+  const sampleHeadEntries = await seedHeadAvailability(
+    prisma,
+    Object.values(departments).map((id) => ({ id })),
+    admin.id
+  );
+  console.log(`✓ Sample head availability (${sampleHeadEntries} entries added)`);
 
   // ── Visitors & Visits ────────────────────────────────────────────────────
   const visitorData = [

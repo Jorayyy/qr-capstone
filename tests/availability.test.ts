@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   availabilityForDate,
+  headAvailabilityForDate,
   isoWeekday,
   manilaIso,
   type AvailabilityClosure,
@@ -70,6 +71,43 @@ describe("availabilityForDate", () => {
   });
 });
 
+describe("headAvailabilityForDate", () => {
+  it("ignores office closures and closed weekdays", () => {
+    const closures = [closure({ type: "CLOSED" })];
+    expect(headAvailabilityForDate(closures, "2026-12-22")).toEqual({
+      status: "AVAILABLE",
+      label: "Available",
+    });
+  });
+
+  it("reports all-day leave and out-of-office entries", () => {
+    expect(
+      headAvailabilityForDate([closure({ type: "ON_LEAVE" })], "2026-12-23")
+    ).toEqual({ status: "ON_LEAVE", label: "On leave" });
+    expect(
+      headAvailabilityForDate([closure({ type: "OUT" })], "2026-12-23")
+    ).toEqual({ status: "OUT", label: "Out of office" });
+  });
+
+  it("marks partial-day entries as partial and prefers all-day entries", () => {
+    const partial = closure({
+      type: "OUT",
+      startDate: new Date("2026-12-22T00:00:00.000Z"),
+      endDate: new Date("2026-12-22T00:00:00.000Z"),
+      allDay: false,
+      startMinute: 8 * 60,
+      endMinute: 12 * 60,
+    });
+    expect(headAvailabilityForDate([partial], "2026-12-22")).toEqual({
+      status: "PARTIAL",
+      label: "Partial day",
+    });
+    expect(
+      headAvailabilityForDate([partial, closure({ type: "ON_LEAVE" })], "2026-12-22").status
+    ).toBe("ON_LEAVE");
+  });
+});
+
 describe("closureSchema", () => {
   const base = {
     departmentId: "11111111-1111-4111-8111-111111111111",
@@ -85,6 +123,10 @@ describe("closureSchema", () => {
     const parsed = closureSchema.safeParse(base);
     expect(parsed.success).toBe(true);
     if (parsed.success) expect(parsed.data.startMinute).toBeNull();
+  });
+
+  it("accepts the out-of-office type", () => {
+    expect(closureSchema.safeParse({ ...base, type: "OUT" }).success).toBe(true);
   });
 
   it("rejects reversed dates and invalid partial windows", () => {

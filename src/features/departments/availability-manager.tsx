@@ -15,7 +15,7 @@ export type ClosureRow = {
   id: string;
   startDate: string;
   endDate: string;
-  type: "CLOSED" | "ON_LEAVE";
+  type: "CLOSED" | "ON_LEAVE" | "OUT";
   allDay: boolean;
   startMinute: number | null;
   endMinute: number | null;
@@ -40,8 +40,17 @@ function clockLabel(minute: number): string {
 }
 
 function closureLabel(row: ClosureRow): string {
-  if (row.allDay) return row.type === "ON_LEAVE" ? "On leave" : "Closed";
-  return `Unavailable ${clockLabel(row.startMinute ?? 0)}–${clockLabel(row.endMinute ?? 0)}`;
+  if (!row.allDay) {
+    return `Partial day ${clockLabel(row.startMinute ?? 0)}–${clockLabel(row.endMinute ?? 0)}`;
+  }
+  if (row.type === "ON_LEAVE") return "On leave";
+  if (row.type === "OUT") return "Out of office";
+  return "Closed";
+}
+
+function closureTone(row: ClosureRow): "amber" | "red" | "brand" {
+  if (!row.allDay) return "brand";
+  return row.type === "ON_LEAVE" ? "amber" : "red";
 }
 
 export function AvailabilityManager({
@@ -75,8 +84,8 @@ export function AvailabilityManager({
   return (
     <Card>
       <CardHeader
-        title="Availability calendar"
-        subtitle="Shown to visitors on the public availability page"
+        title="Head availability & office closures"
+        subtitle="Head leave and out-of-office entries appear on the public availability page; office closures stay internal."
       />
       <div className="space-y-6 p-5">
         <form action={weeklyAction} className="space-y-3">
@@ -84,7 +93,7 @@ export function AvailabilityManager({
           <div>
             <p className="text-sm font-semibold">Closed weekdays</p>
             <p className="mt-0.5 text-xs text-[var(--muted)]">
-              The office is otherwise open on the remaining days.
+              Internal office schedule; not shown on the public head availability page.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -115,7 +124,7 @@ export function AvailabilityManager({
 
         <form action={closureAction} className="space-y-3 border-t border-[var(--border)] pt-5">
           <input type="hidden" name="departmentId" value={departmentId} />
-          <p className="text-sm font-semibold">Add closure or leave</p>
+          <p className="text-sm font-semibold">Add leave, out-of-office, or closure</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1 text-xs font-medium text-[var(--muted)]">
               Start date
@@ -127,9 +136,10 @@ export function AvailabilityManager({
             </label>
             <label className="space-y-1 text-xs font-medium text-[var(--muted)]">
               Type
-              <Select name="type" defaultValue="CLOSED">
-                <option value="CLOSED">Closed</option>
-                <option value="ON_LEAVE">On leave</option>
+              <Select name="type" defaultValue="ON_LEAVE">
+                <option value="ON_LEAVE">On leave (head)</option>
+                <option value="OUT">Out of office (head)</option>
+                <option value="CLOSED">Closed (office)</option>
               </Select>
             </label>
             <div className="space-y-1 text-xs font-medium text-[var(--muted)]">
@@ -173,14 +183,14 @@ export function AvailabilityManager({
           {closures.length === 0 ? (
             <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
               <CalendarDays className="h-3.5 w-3.5" />
-              No closures or leaves scheduled.
+              No availability entries scheduled.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-[var(--border)] rounded-lg border border-[var(--border)]">
               {closures.map((row) => (
                 <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm">
                   <span className="flex flex-wrap items-center gap-2">
-                    <Badge tone={row.type === "ON_LEAVE" && row.allDay ? "amber" : "red"}>
+                    <Badge tone={closureTone(row)}>
                       {closureLabel(row)}
                     </Badge>
                     <span className="tabular-nums text-[var(--muted)]">
