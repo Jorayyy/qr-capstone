@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
-import { Card, CardHeader, PageHeader, Button, EmptyState } from "@/components/ui";
-import { ArrowLeft } from "lucide-react";
-import { AddBuildingForm, RenameBuildingForm, DeleteBuildingForm } from "./building-forms";
+import { Card, CardHeader, PageHeader, Button, Badge } from "@/components/ui";
+import { ArrowLeft, Building2 } from "lucide-react";
+import { AddBuildingForm, BuildingRow } from "./building-forms";
 
 export default async function BuildingsPage() {
   await requirePermission("department:manage");
@@ -12,12 +12,18 @@ export default async function BuildingsPage() {
     orderBy: { name: "asc" },
     include: { _count: { select: { departments: true } } },
   });
+  const linked = buildings.filter((building) => building._count.departments > 0).length;
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-6xl">
       <PageHeader
         title="Buildings"
         subtitle="Campus buildings that departments can be assigned to"
+        leading={
+          <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)] sm:inline-flex">
+            <Building2 className="h-5 w-5" />
+          </span>
+        }
         actions={
           <Link href="/admin/departments">
             <Button variant="secondary">
@@ -28,46 +34,54 @@ export default async function BuildingsPage() {
         }
       />
 
-      <Card className="mb-6">
-        <CardHeader
-          title="Add building"
-          subtitle="Give each building one clear name; departments pick from this list."
-        />
-        <div className="p-5">
-          <AddBuildingForm />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="order-2 lg:order-1">
+          {buildings.length === 0 ? (
+            <Card>
+              <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+                <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
+                  <Building2 className="h-5 w-5" />
+                </span>
+                <p className="text-sm font-semibold">No buildings yet</p>
+                <p className="mt-1 max-w-sm text-xs text-[var(--muted)]">
+                  Add the first campus building so departments can be linked to it.
+                </p>
+              </div>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader
+                title="Campus buildings"
+                subtitle={`${buildings.length} building${buildings.length === 1 ? "" : "s"} on the directory`}
+                action={<Badge tone={linked > 0 ? "brand" : "gray"}>{linked} linked</Badge>}
+              />
+              <ul className="divide-y divide-[var(--border)]">
+                {buildings.map((building) => (
+                  <BuildingRow
+                    key={building.id}
+                    id={building.id}
+                    name={building.name}
+                    departmentCount={building._count.departments}
+                  />
+                ))}
+              </ul>
+            </Card>
+          )}
         </div>
-      </Card>
 
-      {buildings.length === 0 ? (
-        <Card>
-          <EmptyState title="No buildings" hint="Add a building to assign departments to it." />
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader title={`${buildings.length} building${buildings.length === 1 ? "" : "s"}`} />
-          <ul className="divide-y divide-[var(--border)]">
-            {buildings.map((building) => (
-              <li
-                key={building.id}
-                className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between"
-              >
-                <div className="min-w-0 flex-1">
-                  <RenameBuildingForm id={building.id} name={building.name} />
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    {building._count.departments === 0
-                      ? "Not linked to any department"
-                      : `${building._count.departments} department${building._count.departments === 1 ? "" : "s"}`}
-                  </p>
-                </div>
-                <DeleteBuildingForm
-                  id={building.id}
-                  departmentCount={building._count.departments}
-                />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+        <aside className="order-1 space-y-4 lg:order-2 lg:sticky lg:top-6">
+          <Card>
+            <CardHeader title="Add building" subtitle="Departments pick from this list." />
+            <div className="p-5">
+              <AddBuildingForm />
+            </div>
+          </Card>
+          <p className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]/60 px-4 py-3 text-xs leading-relaxed text-[var(--muted)]">
+            Renaming a building updates every department linked to it. Deleting a building
+            unassigns its departments.
+          </p>
+        </aside>
+      </div>
     </div>
   );
 }
