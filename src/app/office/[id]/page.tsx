@@ -145,7 +145,7 @@ export default async function DepartmentPreviewPage({ params }: Props) {
                   <div className="flex items-start gap-2.5">
                     <User className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" />
                     <div>
-                      <dt className="text-xs text-[var(--muted)]">Contact person</dt>
+                      <dt className="text-xs text-[var(--muted)]">Head of office</dt>
                       <dd className="font-semibold">{department.contactPerson}</dd>
                     </div>
                   </div>

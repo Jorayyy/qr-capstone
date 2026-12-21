@@ -217,7 +217,7 @@ export async function updateDepartmentAction(
 
     revalidatePath("/departments");
     revalidatePath("/");
-    revalidatePath(`/departments/${departmentId.data}/edit`);
+    revalidateAvailability(departmentId.data);
     return { success: true, message: "Department updated successfully." };
   } catch (error) {
     console.error(
@@ -338,7 +338,10 @@ export async function setDepartmentStatusAction(
     revalidatePortals();
     revalidatePath("/departments");
     revalidatePath("/office/[id]", "page");
+    revalidatePath("/availability");
     revalidatePath("/");
+    revalidatePath("/admin/departments");
+    revalidatePath(`/admin/departments/${dept.id}/edit`);
     return {
       success: true,
       message: parsed.data.officeOpen

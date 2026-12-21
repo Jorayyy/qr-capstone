@@ -28,6 +28,7 @@ export default async function StaffDashboardPage() {
           buildings: { select: { building: { select: { name: true } } } },
           officeOpen: true,
           headInOffice: true,
+          contactPerson: true,
           statusUpdatedAt: true,
           statusUpdatedBy: true,
           closedWeekdays: true,
@@ -123,6 +124,7 @@ export default async function StaffDashboardPage() {
       {department ? (
         <AvailabilityManager
           departmentId={department.id}
+          headName={department.contactPerson}
           closedWeekdays={department.closedWeekdays}
           closures={department.closures.map((closure) => ({
             id: closure.id,

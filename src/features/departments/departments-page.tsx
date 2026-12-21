@@ -132,7 +132,7 @@ export default async function DepartmentsPage() {
 
                   {(d.contactPerson || d.contactEmail) && (
                     <div className="mt-3 space-y-1 text-xs text-[var(--muted)]">
-                      {d.contactPerson && <p className="truncate">Contact: {d.contactPerson}</p>}
+                      {d.contactPerson && <p className="truncate">Head of office: {d.contactPerson}</p>}
                       {d.contactEmail && <p className="truncate">Email: {d.contactEmail}</p>}
                     </div>
                   )}
